@@ -9,4 +9,5 @@ package:
     - newtype
     - prelude
     - purslint
+    - purslint-plugin-react
     - unsafe-coerce

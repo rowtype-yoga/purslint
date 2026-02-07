@@ -1,0 +1,36 @@
+module Purslint.IDE
+  ( getTypeOfIdentifier
+  , getCompletions
+  ) where
+
+import Prelude
+
+import Data.Array as Array
+import Data.Either (Either(..))
+import Data.Maybe (Maybe(..))
+import Data.Newtype (unwrap)
+import Effect.Aff (Aff)
+import PscIde as Psc
+import PscIde.Command (Matcher(..), TypeInfo(..))
+
+-- | Get the type signature of an identifier using psc-ide
+getTypeOfIdentifier :: Int -> String -> Aff (Either String String)
+getTypeOfIdentifier port identifier = do
+  result <- Psc.type' port identifier [] Nothing
+  case result of
+    Left err -> pure $ Left $ "psc-ide error: " <> show err
+    Right typeInfo ->
+      case Array.head typeInfo of
+        Nothing -> pure $ Left $ "No type found for: " <> identifier
+        Just (TypeInfo info) ->
+          -- Extract the type from the unwrapped record
+          pure $ Right info.type
+
+-- | Get completions for an identifier prefix
+getCompletions :: Int -> String -> Aff (Either String (Array TypeInfo))
+getCompletions port prefix = do
+  let options = { maxResults: Just 50, groupReexports: Nothing }
+  result <- Psc.complete port [] (Just (Flex prefix)) Nothing options
+  case result of
+    Left err -> pure $ Left $ "psc-ide error: " <> show err
+    Right completions -> pure $ Right completions

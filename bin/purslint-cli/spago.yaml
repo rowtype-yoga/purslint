@@ -11,6 +11,7 @@ package:
     - optparse
     - prelude
     - purslint
+    - purslint-plugin-react
     - strings
     - node-buffer
     - node-fs

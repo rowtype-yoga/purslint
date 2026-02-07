@@ -1,0 +1,16 @@
+package:
+  name: purslint-plugin-react
+  dependencies:
+    - purslint
+    - arrays
+    - maybe
+    - prelude
+    - strings
+    - effect
+    - aff
+    - aff-promise
+    - either
+    - integers
+    - foreign
+    - unsafe-coerce
+    - language-cst-parser

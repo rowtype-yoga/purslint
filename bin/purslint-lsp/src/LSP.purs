@@ -14,6 +14,9 @@ import Effect.Ref as Ref
 import Foreign (Foreign)
 import LSP.Stdio as Stdio
 import Purslint.Config (Config, defaultConfig, filterRules)
+import Purslint.Plugin (Plugin)
+import Purslint.Plugin.Registry as Registry
+import Purslint.Plugin.React as ReactPlugin
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
@@ -102,6 +105,13 @@ import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), Severity(..)
 import Unsafe.Coerce (unsafeCoerce)
 
 -- | All available rules
+-- | Available plugins
+availablePlugins :: Array Plugin
+availablePlugins = [ ReactPlugin.plugin ]
+
+-- | Plugin registry
+registry :: Registry.PluginRegistry
+registry = Registry.mkRegistry availablePlugins
 allRules :: Array Rule
 allRules =
   [ useTraverseRule
@@ -191,7 +201,9 @@ allRules =
 
 -- | Get enabled rules based on config
 getEnabledRules :: Config -> Array Rule
-getEnabledRules config = filterRules allRules config
+getEnabledRules config = do
+  let pluginRules = Registry.getEnabledRules config.plugins registry
+  filterRules pluginRules config
 
 -- | LSP server state
 type LSPState =
@@ -347,23 +359,23 @@ parseSettings settings =
       -- Check if all rules are disabled
       case getFieldBool "enabled" purslintObj of
         Just false -> 
-          { disabledRules: map (\r -> r.ruleId) allRules }  -- Disable all rules
+          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules registry), plugins: [], pluginOptions: Nothing }  -- Disable all rules
         _ ->
           -- Get disabled rules list
           case getFieldArr "disabledRules" purslintObj of
             Just arr -> 
-              { disabledRules: Array.mapMaybe parseRuleId arr }
+              { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
             Nothing -> defaultConfig
     Nothing ->
       -- Try flat format: purslint.disabledRules
       case getFieldArr "purslint.disabledRules" settings of
         Just arr -> 
-          { disabledRules: Array.mapMaybe parseRuleId arr }
+          { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
         Nothing ->
           -- Try purslint.enabled
           case getFieldBool "purslint.enabled" settings of
             Just false -> 
-              { disabledRules: map (\r -> r.ruleId) allRules }
+              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules registry), plugins: [], pluginOptions: Nothing }
             _ -> defaultConfig
 
   where

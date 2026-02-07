@@ -1,0 +1,17 @@
+package:
+  name: test-completion
+  dependencies:
+    - arrays
+    - console
+    - effect
+    - either
+    - foldable-traversable
+    - maybe
+    - prelude
+    - purslint
+workspace:
+  extraPackages:
+    purslint:
+      path: ../lib/purslint
+  packageSet:
+    registry: 51.2.0

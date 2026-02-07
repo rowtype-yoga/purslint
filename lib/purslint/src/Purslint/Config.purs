@@ -1,26 +1,32 @@
 module Purslint.Config where
 
 import Prelude
-
 import Data.Array (notElem)
 import Data.Array as Array
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
+import Foreign (Foreign)
 import Purslint.Types (RuleId(..))
 
--- | Parsed config - just enabled/disabled rules for now
 type Config =
   { disabledRules :: Array RuleId
+  , plugins :: Array String
+  , pluginOptions :: Maybe Foreign
   }
 
 defaultConfig :: Config
 defaultConfig =
   { disabledRules: []
+  , plugins: []  -- No plugins enabled by default
+  , pluginOptions: Nothing
   }
 
--- | Parse simple line-based config
 parseConfig :: String -> Config
 parseConfig str =
-  { disabledRules: rules }
+  { disabledRules: rules
+  , plugins: []  -- Old format, no plugins by default
+  , pluginOptions: Nothing
+  }
   where
   lines = str # String.split (String.Pattern "\n")
   nonEmpty = lines # Array.filter \l -> String.length l > 0 && not (isComment l)
@@ -31,10 +37,8 @@ parseConfig str =
     where
     trimmed = String.trim line
 
--- | Check if a rule is enabled given the config
 isRuleEnabled :: Config -> RuleId -> Boolean
 isRuleEnabled config ruleId = notElem ruleId config.disabledRules
 
--- | Filter rules by config
 filterRules :: forall a. Array { ruleId :: RuleId | a } -> Config -> Array { ruleId :: RuleId | a }
 filterRules rules config = rules # Array.filter \r -> r.ruleId # isRuleEnabled config

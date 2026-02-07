@@ -103,8 +103,10 @@ import Purslint.Rules.UseZip (useZipRule)
 import Purslint.Rules.WhenNot (whenNotRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
 import Purslint.Rules.UseTupleNested (useTupleNestedRule)
-import Purslint.Rules.TopLevelComponentOnly (topLevelComponentOnlyRule)
 import Purslint.Runner (runRules)
+import Purslint.Plugin (Plugin)
+import Purslint.Plugin.Registry as Registry
+import Purslint.Plugin.React as ReactPlugin
 import Purslint.Types (LintResult(..), LintWarning(..), Severity(..), SourceCode(..), Suggestion(..))
 
 type CliOptions =
@@ -115,10 +117,17 @@ type CliOptions =
   }
 
 -- | All available rules (83 total)
+-- | Available plugins
+availablePlugins :: Array Plugin
+availablePlugins = [ ReactPlugin.plugin ]
+
+-- | Plugin registry
+registry :: Registry.PluginRegistry
+registry = Registry.mkRegistry availablePlugins
 allRules :: Array Rule
 allRules =
   [ alternativeLawRule
-  , topLevelComponentOnlyRule
+  
   , booleanSimplifyRule
   , collapseLambdasRule
   , concatMapRule
@@ -404,7 +413,8 @@ main = do
       else do
         -- Load config and filter rules
         config <- loadConfig
-        let enabledRules = filterRules allRules config
+        let pluginRules = Registry.getEnabledRules ["yoga-react"] registry  -- Temporarily force enable for testing
+        let enabledRules = filterRules pluginRules config
 
         if cli.fix then do
           -- Fix mode

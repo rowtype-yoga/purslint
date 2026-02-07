@@ -1,0 +1,110 @@
+module Purslint.Completion
+  ( getCompletionsAt
+  , CompletionItem
+  ) where
+
+import Prelude
+
+import Data.Array as Array
+import Data.Either (Either(..))
+import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String (Pattern(..), split, trim)
+import Effect.Aff (Aff)
+import Purslint.Components (extractRecordFields)
+import Purslint.IDE as IDE
+
+-- | LSP Completion Item
+type CompletionItem =
+  { label :: String
+  , kind :: Int  -- 5 = Field
+  , detail :: Maybe String
+  , insertText :: Maybe String
+  , sortText :: Maybe String
+  }
+
+-- | Get completions at a given position in a document
+-- | For now, we'll use a simple heuristic:
+-- | 1. Extract the word before the cursor
+-- | 2. Query psc-ide for its type
+-- | 3. If it's a record type, return field completions
+getCompletionsAt 
+  :: Int           -- psc-ide port
+  -> String        -- document content
+  -> Int           -- line (0-indexed)
+  -> Int           -- character (0-indexed)
+  -> Aff (Array CompletionItem)
+getCompletionsAt port content line char = do
+  case extractIdentifierBeforeCursor content line char of
+    Nothing -> pure []
+    Just identifier -> do
+      result <- IDE.getTypeOfIdentifier port identifier
+      case result of
+        Left _ -> pure []
+        Right typeStr -> do
+          case extractRecordFields typeStr of
+            Left _ -> pure []
+            Right fields ->
+              pure $ map fieldToCompletion fields
+
+-- | Convert a record field to an LSP completion item
+fieldToCompletion :: { name :: String, fieldType :: String } -> CompletionItem
+fieldToCompletion field =
+  { label: field.name
+  , kind: 5  -- Field
+  , detail: Just field.fieldType
+  , insertText: Just (field.name <> ": ")
+  , sortText: Just ("0" <> field.name)  -- Sort alphabetically
+  }
+
+-- | Extract the identifier before the cursor
+-- | Looks for pattern like: "myComponent {" or "button { x: 1, "
+extractIdentifierBeforeCursor 
+  :: String 
+  -> Int 
+  -> Int 
+  -> Maybe String
+extractIdentifierBeforeCursor content line char = do
+  let lines = split (Pattern "\n") content
+  currentLine <- Array.index lines line
+  let beforeCursor = trim $ take char currentLine
+  
+  -- Look for an opening brace backwards from cursor
+  case lastIndexOf (Pattern "{") beforeCursor of
+    Nothing -> Nothing
+    Just braceIdx -> do
+      let beforeBrace = trim $ take braceIdx beforeCursor
+      -- Extract the last word before the brace
+      extractLastWord beforeBrace
+
+-- | Extract the last word from a string
+extractLastWord :: String -> Maybe String
+extractLastWord str =
+  let
+    words = split (Pattern " ") str
+    trimmedWords = map trim $ Array.filter (not <<< eq "") words
+  in
+    Array.last trimmedWords
+
+-- | Find last index of a pattern in a string
+lastIndexOf :: Pattern -> String -> Maybe Int
+lastIndexOf pattern str =
+  let indices = findAllIndices pattern str
+  in Array.last indices
+
+-- | Find all indices of a pattern
+findAllIndices :: Pattern -> String -> Array Int
+findAllIndices (Pattern needle) haystack =
+  go 0 []
+  where
+  go idx acc =
+    case indexOf' (Pattern needle) idx haystack of
+      Nothing -> Array.reverse acc
+      Just foundIdx -> go (foundIdx + 1) (Array.cons foundIdx acc)
+
+-- Helpers
+take :: Int -> String -> String
+take n s = take' n s
+
+foreign import take' :: Int -> String -> String
+
+foreign import indexOf' :: Pattern -> Int -> String -> Maybe Int

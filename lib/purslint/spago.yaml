@@ -4,6 +4,7 @@ package:
     - arrays
     - effect
     - either
+    - foreign
     - foldable-traversable
     - language-cst-parser
     - lists
