@@ -18,10 +18,57 @@
             "prelude",
             "strings",
             "tuples"
+          ],
+          "build_plan": [
+            "arrays",
+            "bifunctors",
+            "catenable-lists",
+            "const",
+            "contravariant",
+            "control",
+            "distributive",
+            "effect",
+            "either",
+            "enums",
+            "exceptions",
+            "exists",
+            "foldable-traversable",
+            "foreign",
+            "free",
+            "functions",
+            "functors",
+            "gen",
+            "identity",
+            "integers",
+            "invariant",
+            "language-cst-parser",
+            "lazy",
+            "lists",
+            "maybe",
+            "newtype",
+            "nonempty",
+            "numbers",
+            "ordered-collections",
+            "orders",
+            "partial",
+            "prelude",
+            "profunctor",
+            "refs",
+            "safe-coerce",
+            "st",
+            "strings",
+            "tailrec",
+            "transformers",
+            "tuples",
+            "type-equality",
+            "typelevel-prelude",
+            "unfoldable",
+            "unsafe-coerce"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [],
+          "build_plan": []
         }
       },
       "purslint-cli": {
@@ -43,10 +90,79 @@
             "purslint",
             "purslint-plugin-react",
             "strings"
+          ],
+          "build_plan": [
+            "aff",
+            "aff-promise",
+            "arraybuffer-types",
+            "arrays",
+            "bifunctors",
+            "catenable-lists",
+            "console",
+            "const",
+            "contravariant",
+            "control",
+            "datetime",
+            "distributive",
+            "effect",
+            "either",
+            "enums",
+            "exceptions",
+            "exists",
+            "exitcodes",
+            "foldable-traversable",
+            "foreign",
+            "foreign-object",
+            "free",
+            "functions",
+            "functors",
+            "gen",
+            "identity",
+            "integers",
+            "invariant",
+            "js-date",
+            "language-cst-parser",
+            "lazy",
+            "lists",
+            "maybe",
+            "newtype",
+            "node-buffer",
+            "node-event-emitter",
+            "node-fs",
+            "node-path",
+            "node-process",
+            "node-streams",
+            "nonempty",
+            "now",
+            "nullable",
+            "numbers",
+            "open-memoize",
+            "optparse",
+            "ordered-collections",
+            "orders",
+            "parallel",
+            "partial",
+            "posix-types",
+            "prelude",
+            "profunctor",
+            "purslint",
+            "purslint-plugin-react",
+            "refs",
+            "safe-coerce",
+            "st",
+            "strings",
+            "tailrec",
+            "transformers",
+            "tuples",
+            "type-equality",
+            "typelevel-prelude",
+            "unfoldable",
+            "unsafe-coerce"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [],
+          "build_plan": []
         }
       },
       "purslint-lsp": {
@@ -63,10 +179,63 @@
             "purslint",
             "purslint-plugin-react",
             "unsafe-coerce"
+          ],
+          "build_plan": [
+            "aff",
+            "aff-promise",
+            "arrays",
+            "bifunctors",
+            "catenable-lists",
+            "const",
+            "contravariant",
+            "control",
+            "datetime",
+            "distributive",
+            "effect",
+            "either",
+            "enums",
+            "exceptions",
+            "exists",
+            "foldable-traversable",
+            "foreign",
+            "free",
+            "functions",
+            "functors",
+            "gen",
+            "identity",
+            "integers",
+            "invariant",
+            "language-cst-parser",
+            "lazy",
+            "lists",
+            "maybe",
+            "newtype",
+            "nonempty",
+            "numbers",
+            "ordered-collections",
+            "orders",
+            "parallel",
+            "partial",
+            "prelude",
+            "profunctor",
+            "purslint",
+            "purslint-plugin-react",
+            "refs",
+            "safe-coerce",
+            "st",
+            "strings",
+            "tailrec",
+            "transformers",
+            "tuples",
+            "type-equality",
+            "typelevel-prelude",
+            "unfoldable",
+            "unsafe-coerce"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [],
+          "build_plan": []
         }
       },
       "purslint-plugin-react": {
@@ -86,10 +255,62 @@
             "purslint",
             "strings",
             "unsafe-coerce"
+          ],
+          "build_plan": [
+            "aff",
+            "aff-promise",
+            "arrays",
+            "bifunctors",
+            "catenable-lists",
+            "const",
+            "contravariant",
+            "control",
+            "datetime",
+            "distributive",
+            "effect",
+            "either",
+            "enums",
+            "exceptions",
+            "exists",
+            "foldable-traversable",
+            "foreign",
+            "free",
+            "functions",
+            "functors",
+            "gen",
+            "identity",
+            "integers",
+            "invariant",
+            "language-cst-parser",
+            "lazy",
+            "lists",
+            "maybe",
+            "newtype",
+            "nonempty",
+            "numbers",
+            "ordered-collections",
+            "orders",
+            "parallel",
+            "partial",
+            "prelude",
+            "profunctor",
+            "purslint",
+            "refs",
+            "safe-coerce",
+            "st",
+            "strings",
+            "tailrec",
+            "transformers",
+            "tuples",
+            "type-equality",
+            "typelevel-prelude",
+            "unfoldable",
+            "unsafe-coerce"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [],
+          "build_plan": []
         }
       },
       "purslint-tests": {
@@ -105,10 +326,73 @@
             "optparse",
             "prelude",
             "purslint"
+          ],
+          "build_plan": [
+            "aff",
+            "arraybuffer-types",
+            "arrays",
+            "bifunctors",
+            "catenable-lists",
+            "console",
+            "const",
+            "contravariant",
+            "control",
+            "datetime",
+            "distributive",
+            "effect",
+            "either",
+            "enums",
+            "exceptions",
+            "exists",
+            "exitcodes",
+            "foldable-traversable",
+            "foreign",
+            "foreign-object",
+            "free",
+            "functions",
+            "functors",
+            "gen",
+            "identity",
+            "integers",
+            "invariant",
+            "language-cst-parser",
+            "lazy",
+            "lists",
+            "maybe",
+            "newtype",
+            "node-buffer",
+            "node-event-emitter",
+            "node-process",
+            "node-streams",
+            "nonempty",
+            "nullable",
+            "numbers",
+            "open-memoize",
+            "optparse",
+            "ordered-collections",
+            "orders",
+            "parallel",
+            "partial",
+            "posix-types",
+            "prelude",
+            "profunctor",
+            "purslint",
+            "refs",
+            "safe-coerce",
+            "st",
+            "strings",
+            "tailrec",
+            "transformers",
+            "tuples",
+            "type-equality",
+            "typelevel-prelude",
+            "unfoldable",
+            "unsafe-coerce"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [],
+          "build_plan": []
         }
       }
     },
@@ -696,17 +980,19 @@
       "version": "8.0.0",
       "integrity": "sha256-9BRIrSdRoYybfiUmBqgKJ66cPqxYHb277bVWQMn/9sg=",
       "dependencies": [
+        "bifunctors",
         "control",
         "datetime",
         "effect",
         "either",
         "exceptions",
+        "foldable-traversable",
         "functions",
+        "maybe",
         "newtype",
         "parallel",
-        "partial",
         "prelude",
-        "st",
+        "refs",
         "tailrec",
         "transformers",
         "unsafe-coerce"
@@ -718,13 +1004,7 @@
       "integrity": "sha256-Jgp3y+NWuuAmwz2V3LlWoX+AvxqfVglY77N5zTw8xnI=",
       "dependencies": [
         "aff",
-        "control",
-        "effect",
-        "either",
-        "exceptions",
-        "foreign",
-        "prelude",
-        "transformers"
+        "foreign"
       ]
     },
     "arraybuffer-types": {
@@ -915,9 +1195,7 @@
       "version": "4.0.0",
       "integrity": "sha256-xBl4aFSEQ05Owp1ZvO6OxxvLK3LVzU35RSbj79SsePQ=",
       "dependencies": [
-        "enums",
-        "maybe",
-        "prelude"
+        "enums"
       ]
     },
     "foldable-traversable": {
@@ -945,13 +1223,13 @@
       "dependencies": [
         "either",
         "functions",
+        "identity",
         "integers",
         "lists",
         "maybe",
         "prelude",
         "strings",
-        "transformers",
-        "unsafe-coerce"
+        "transformers"
       ]
     },
     "foreign-object": {
@@ -970,8 +1248,7 @@
         "tailrec",
         "tuples",
         "typelevel-prelude",
-        "unfoldable",
-        "unsafe-coerce"
+        "unfoldable"
       ]
     },
     "free": {
@@ -1077,12 +1354,10 @@
       "dependencies": [
         "datetime",
         "effect",
-        "enums",
+        "exceptions",
         "foreign",
-        "functions",
         "integers",
-        "maybe",
-        "prelude"
+        "now"
       ]
     },
     "language-cst-parser": {
@@ -1093,6 +1368,7 @@
         "arrays",
         "const",
         "control",
+        "effect",
         "either",
         "enums",
         "foldable-traversable",
@@ -1175,11 +1451,8 @@
       "dependencies": [
         "arraybuffer-types",
         "effect",
-        "functions",
         "maybe",
         "nullable",
-        "partial",
-        "prelude",
         "st",
         "unsafe-coerce"
       ]
@@ -1203,7 +1476,6 @@
       "version": "9.2.0",
       "integrity": "sha256-fxioTSm9y47WuYs9F/7nxCh/RVDCl3Kr3Hg779J4SJA=",
       "dependencies": [
-        "aff",
         "datetime",
         "effect",
         "either",
@@ -1219,7 +1491,8 @@
         "nullable",
         "partial",
         "prelude",
-        "strings"
+        "strings",
+        "unsafe-coerce"
       ]
     },
     "node-path": {
@@ -1236,16 +1509,14 @@
       "integrity": "sha256-onzKeNmaeYfN3HSDPqSFTrrP2Yl9tnVsfKKhnf2plxM=",
       "dependencies": [
         "effect",
-        "exceptions",
         "foreign",
         "foreign-object",
         "maybe",
         "node-event-emitter",
         "node-streams",
-        "nullable",
         "posix-types",
         "prelude",
-        "strings"
+        "unsafe-coerce"
       ]
     },
     "node-streams": {
@@ -1282,14 +1553,23 @@
         "unfoldable"
       ]
     },
+    "now": {
+      "type": "registry",
+      "version": "6.0.0",
+      "integrity": "sha256-mTyG4s8tps3XIf0jjV/lME2/QlwMzrQly2wqfSSUM3o=",
+      "dependencies": [
+        "datetime",
+        "effect"
+      ]
+    },
     "nullable": {
       "type": "registry",
       "version": "6.0.0",
       "integrity": "sha256-CDAZk+L9Sc0GCFTkE8n+qdp4Ys8avvnkU+m2hVALt7M=",
       "dependencies": [
+        "effect",
         "functions",
-        "maybe",
-        "prelude"
+        "maybe"
       ]
     },
     "numbers": {
@@ -1298,8 +1578,7 @@
       "integrity": "sha256-ZydYckgwRAnRaFC7pu6fADhzdwX+UqHZrfJyet64zls=",
       "dependencies": [
         "functions",
-        "maybe",
-        "prelude"
+        "maybe"
       ]
     },
     "open-memoize": {
@@ -1323,8 +1602,10 @@
       "version": "5.0.1",
       "integrity": "sha256-2btDjHPRR0uujUQJuZAN9AzvVoXe7yG6IwnY5evERhQ=",
       "dependencies": [
+        "aff",
         "arrays",
         "bifunctors",
+        "console",
         "control",
         "effect",
         "either",
@@ -1333,6 +1614,7 @@
         "exitcodes",
         "foldable-traversable",
         "free",
+        "gen",
         "integers",
         "lazy",
         "lists",
@@ -1358,16 +1640,13 @@
       "integrity": "sha256-NaEXc2cz/7lJfxPWEja4XlZbGxuRqJwFKQJjsJf51kQ=",
       "dependencies": [
         "arrays",
-        "control",
         "foldable-traversable",
-        "functions",
         "gen",
         "lists",
         "maybe",
-        "newtype",
         "partial",
         "prelude",
-        "safe-coerce",
+        "st",
         "tailrec",
         "tuples",
         "unfoldable"
@@ -1412,7 +1691,6 @@
       "integrity": "sha256-Je5jG439F/SFO/IvVevZnWVxDIonrehlKuJkefP2lHE=",
       "dependencies": [
         "maybe",
-        "newtype",
         "prelude"
       ]
     },
@@ -1459,7 +1737,6 @@
       "version": "6.2.0",
       "integrity": "sha256-WI4MEkkwUd4pnwZQ3G8VKWgX5t1RSNJludm5e9boaRo=",
       "dependencies": [
-        "effect",
         "partial",
         "prelude",
         "tailrec",

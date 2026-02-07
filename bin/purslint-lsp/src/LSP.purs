@@ -659,6 +659,6 @@ mainLoop stateRef = do
 main :: Effect Unit
 main = do
   Stdio.logMessage "purslint-lsp starting..."
-  stateRef <- Ref.new { config: defaultConfig, documents: Map.empty }
+  stateRef <- Ref.new { config: defaultConfig { plugins = ["yoga-react"] }, documents: Map.empty }
   mainLoop stateRef
   Stdio.logMessage "purslint-lsp exiting"
