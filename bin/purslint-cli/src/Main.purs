@@ -102,6 +102,8 @@ import Purslint.Rules.UseWhen (useWhenRule)
 import Purslint.Rules.UseZip (useZipRule)
 import Purslint.Rules.WhenNot (whenNotRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
+import Purslint.Rules.UseTupleNested (useTupleNestedRule)
+import Purslint.Rules.TopLevelComponentOnly (topLevelComponentOnlyRule)
 import Purslint.Runner (runRules)
 import Purslint.Types (LintResult(..), LintWarning(..), Severity(..), SourceCode(..), Suggestion(..))
 
@@ -112,10 +114,11 @@ type CliOptions =
   , paths :: Array String
   }
 
--- | All available rules (81 total)
+-- | All available rules (83 total)
 allRules :: Array Rule
 allRules =
   [ alternativeLawRule
+  , topLevelComponentOnlyRule
   , booleanSimplifyRule
   , collapseLambdasRule
   , concatMapRule
@@ -189,6 +192,7 @@ allRules =
   , useSpanRule
   , useTraverseRule
   , useTraverseSequenceRule
+  , useTupleNestedRule
   , useUncurryRule
   , useUnlessRule
   , useUnwrapRule
@@ -307,7 +311,7 @@ fixPath rules path = do
 -- | Show usage
 showUsage :: Effect Unit
 showUsage = do
-  log "purslint - a linter for PureScript (81 rules)"
+  log "purslint - a linter for PureScript (82 rules)"
   log ""
   log "Usage: purslint [OPTIONS] [FILES/DIRECTORIES...]"
   log ""

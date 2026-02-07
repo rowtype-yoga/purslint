@@ -1,0 +1,14 @@
+.gitignore
+.vscode/**
+.vscode-test/**
+**/*.ts
+**/*.map
+out/test/**
+src/**
+test-workspace/**
+tsconfig.json
+node_modules/.bin/**
+npm-debug.log
+yarn.lock
+pnpm-lock.yaml
+package-lock.json

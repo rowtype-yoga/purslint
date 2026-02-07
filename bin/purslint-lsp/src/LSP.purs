@@ -96,6 +96,7 @@ import Purslint.Rules.UsePatternGuards (usePatternGuardsRule)
 import Purslint.Rules.UseCaseOf (useCaseOfRule)
 import Purslint.Rules.FlattenCase (flattenCaseRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
+import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Runner (runRules)
 import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), Severity(..), SourceCode(..), Suggestion(..))
 import Unsafe.Coerce (unsafeCoerce)
@@ -185,6 +186,7 @@ allRules =
   , flattenCaseRule
   , redundantParensRule
   , useDollarRule
+  , useTupleNestedRule
   ]
 
 -- | Get enabled rules based on config

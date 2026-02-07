@@ -93,6 +93,7 @@ import Purslint.Rules.UseCaseOf (useCaseOfRule)
 import Purslint.Rules.FlattenCase (flattenCaseRule)
 import Purslint.Rules.UsePatternGuards (usePatternGuardsRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
+import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Rule (Rule)
 import Purslint.Runner (runRules, getImportsFromSource, getModuleNames)
 import Purslint.Imports (hasValue, isPreludeModule)
@@ -254,6 +255,7 @@ main = do
              <> flattenCaseTests
              <> usePatternGuardsTests
              <> redundantParensTests
+             <> useTupleNestedTests
   
   -- Run effectful golden tests (with purs-tidy check)
   goldenResults <- goldenTests
@@ -1880,6 +1882,43 @@ redundantParensTests =
       (withPrelude "x :: (Show a) => a -> String\nx = show") 0
   ]
 
+-- ============================================================================
+-- UseTupleNested Tests
+-- ============================================================================
+
+useTupleNestedTests :: Array TestResult
+useTupleNestedTests =
+  -- Value-level tests
+  [ assertWarningCount "UseTupleNested: Tuple constructor" [useTupleNestedRule]
+      (withPrelude "x = Tuple \"hello\" 42") 1
+  , assertRuleId "UseTupleNested: correct rule id" [useTupleNestedRule]
+      (withPrelude "x = Tuple \"hello\" 42") "UseTupleNested"
+  , assertSuggestion "UseTupleNested: suggests /\\ operator" [useTupleNestedRule]
+      (withPrelude "x = Tuple \"hello\" 42") "\"hello\" /\\ 42"
+  
+  -- Type-level tests
+  , assertWarningCount "UseTupleNested: Tuple type" [useTupleNestedRule]
+      (withPrelude "x :: Tuple String Int\nx = Tuple \"a\" 1") 2  -- one for type, one for value
+  , assertSuggestion "UseTupleNested: suggests type /\\ operator" [useTupleNestedRule]
+      (withPrelude "foo :: Tuple String Int\nfoo = Tuple \"a\" 1") "String /\\ Int"
+  
+  -- Pattern-level tests
+  , assertWarningCount "UseTupleNested: Tuple pattern" [useTupleNestedRule]
+      (withPrelude "f (Tuple x y) = x") 1
+  , assertSuggestion "UseTupleNested: suggests pattern /\\" [useTupleNestedRule]
+      (withPrelude "f (Tuple x y) = x") "x /\\ y"
+  
+  -- Nested Tuple tests
+  , assertWarningCount "UseTupleNested: nested Tuple value" [useTupleNestedRule]
+      (withPrelude "x = Tuple 1 (Tuple \"a\" true)") 2  -- two Tuple constructors
+  , assertWarningCount "UseTupleNested: nested Tuple type" [useTupleNestedRule]
+      (withPrelude "x :: Tuple Int (Tuple String Boolean)\nx = Tuple 1 (Tuple \"a\" true)") 4  -- two types, two values
+  
+  -- Negative cases
+  , assertWarningCount "UseTupleNested: no fire on /\\ already" [useTupleNestedRule]
+      ("module Test where\nimport Prelude\nimport Data.Tuple.Nested\n\nx = 1 /\\ 2") 0
+  ]
+
 -- | Helper for Alternative imports
 withAlt :: String -> String
 withAlt code = """
@@ -1936,6 +1975,7 @@ allRulesForGolden =
   , useComparingRule
   , useOnRule
   , useFindMapRule
+  , useTupleNestedRule
   ]
 
 goldenTests :: Effect (Array TestResult)
@@ -2154,6 +2194,28 @@ goldenTests = traverse identity
   , pure $ assertFix "Golden: UseConst preserves multiline body" [useConstRule]
       (withPrelude "x =\n  foldMap\n    ( \\_ ->\n        [ LintWarning\n            { ruleId: RuleId \"UseEitherMap\"\n            , message: WarningMessage \"either Left (Right <<< f) can be simplified to map f\"\n            }\n        ]\n    )\n    secondArg")
       (withPrelude "x =\n  foldMap\n    ( const\n        [ LintWarning\n            { ruleId: RuleId \"UseEitherMap\"\n            , message: WarningMessage \"either Left (Right <<< f) can be simplified to map f\"\n            }\n        ]\n    )\n    secondArg")
+  
+  -- UseTupleNested: Tuple a b -> a /\ b (value level)
+  -- NOTE: Import addition is not yet implemented, but this documents expected behavior
+  , pure $ assertFix "Golden: UseTupleNested value level" [useTupleNestedRule]
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple \"hello\" 42")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = \"hello\" /\\ 42")
+  
+  -- UseTupleNested: Tuple A B -> A /\ B (type level)
+  -- NOTE: Import addition is not yet implemented, but this documents expected behavior
+  , pure $ assertFix "Golden: UseTupleNested type level" [useTupleNestedRule]
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nfoo :: Tuple String Int\nfoo = Tuple \"a\" 1")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nfoo :: String /\\ Int\nfoo = \"a\" /\\ 1")
+  
+  -- UseTupleNested: pattern level Tuple x y -> x /\ y
+  , pure $ assertFix "Golden: UseTupleNested pattern level" [useTupleNestedRule]
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nextractFirst :: forall a b. Tuple a b -> a\nextractFirst (Tuple x y) = x")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nextractFirst :: forall a b. a /\\ b -> a\nextractFirst (x /\\ y) = x")
+  
+  -- UseTupleNested: nested Tuple -> nested /\ (single pass - outer Tuple remains)
+  , pure $ assertFix "Golden: UseTupleNested nested tuples" [useTupleNestedRule]
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple 1 (Tuple \"a\" true)")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple 1 (\"a\" /\\ true)")
   ]
 
 -- ============================================================================
