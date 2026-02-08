@@ -14,3 +14,11 @@ package:
     - foreign
     - unsafe-coerce
     - language-cst-parser
+    - nullable
+    - foldable-traversable
+    - console
+    - node-fs
+    - exceptions
+  test:
+    main: Test.PluginReact
+    dependencies: []

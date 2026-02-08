@@ -14,9 +14,9 @@ import Effect.Ref as Ref
 import Foreign (Foreign)
 import LSP.Stdio as Stdio
 import Purslint.Config (Config, defaultConfig, filterRules)
-import Purslint.Plugin (Plugin)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
+import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
@@ -103,15 +103,17 @@ import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Runner (runRules)
 import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), Severity(..), SourceCode(..), Suggestion(..))
 import Unsafe.Coerce (unsafeCoerce)
+import Yoga.JSON as JSON
+import Purslint.Plugin.React.PropIndex as PropIndex
+import Purslint.Plugin.React.Indexer as Indexer
+import Effect.Aff (Aff, launchAff_, try)
+import Effect.Aff as Aff
+import Data.Time.Duration (Seconds(..), fromDuration)
+import Purslint.Plugin.React.IDE as IDE
+import Effect.Class (liftEffect)
+import Purslint.Plugin.React.SQLite as SQLite
+import Data.Foldable (foldMap)
 
--- | All available rules
--- | Available plugins
-availablePlugins :: Array Plugin
-availablePlugins = [ ReactPlugin.plugin ]
-
--- | Plugin registry
-registry :: Registry.PluginRegistry
-registry = Registry.mkRegistry availablePlugins
 allRules :: Array Rule
 allRules =
   [ useTraverseRule
@@ -200,15 +202,19 @@ allRules =
   ]
 
 -- | Get enabled rules based on config
-getEnabledRules :: Config -> Array Rule
-getEnabledRules config = do
-  let pluginRules = Registry.getEnabledRules config.plugins registry
+getEnabledRules :: Registry.PluginRegistry -> Config -> Array Rule
+getEnabledRules reg config = do
+  let pluginRules = Registry.getEnabledRules config.plugins reg
   filterRules pluginRules config
 
 -- | LSP server state
 type LSPState =
   { config :: Config
-  , documents :: Map String String  -- URI -> content
+  , documents :: Map String String
+  , propsDb :: SQLite.Database
+  , pscIdePort :: Maybe Int
+  , registry :: Registry.PluginRegistry
+  , portRef :: Ref (Maybe Int)
   }
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
@@ -225,35 +231,38 @@ warningToDiagnostic (LintWarning w) =
       , source: "purslint"
       , message: unwrap w.ruleId <> ": " <> unwrap w.message
       }
-  in case w.suggestion of
-    Nothing -> unsafeCoerce base
-    Just (Suggestion sug) -> unsafeCoerce
-      { range: range
-      , severity: severityToLSP w.severity
-      , source: "purslint"
-      , message: unwrap w.ruleId <> ": " <> unwrap w.message
-      , data:
-          { hasFix: true
-          , replacement: unwrap sug.replacement
-          , description: unwrap sug.description
-          , ruleId: unwrap w.ruleId
-          }
-      }
+  in
+    case w.suggestion of
+      Nothing -> unsafeCoerce base
+      Just (Suggestion sug) -> unsafeCoerce
+        { range: range
+        , severity: severityToLSP w.severity
+        , source: "purslint"
+        , message: unwrap w.ruleId <> ": " <> unwrap w.message
+        , data:
+            { hasFix: true
+            , replacement: unwrap sug.replacement
+            , description: unwrap sug.description
+            , ruleId: unwrap w.ruleId
+            }
+        }
 
 severityToLSP :: Severity -> Int
 severityToLSP Error = 1
 severityToLSP Warning = 2
 severityToLSP Hint = 4
-severityToLSP Refactor = 4  -- Same as Hint, but filtered out
+severityToLSP Refactor = 4 -- Same as Hint, but filtered out
 
 -- | Lint a document and return diagnostics (excludes Refactor severity)
-lintDocument :: Config -> String -> Array Foreign
-lintDocument config content =
-  let rules = getEnabledRules config
-  in case runRules rules (SourceCode content) of
-    Left _ -> []
-    Right (LintResult result) -> 
-      map warningToDiagnostic $ Array.filter (not <<< isRefactor) result.warnings
+lintDocument :: Registry.PluginRegistry -> Config -> String -> Array Foreign
+lintDocument reg config content =
+  let
+    rules = getEnabledRules reg config
+  in
+    case runRules rules (SourceCode content) of
+      Left _ -> []
+      Right (LintResult result) ->
+        map warningToDiagnostic $ Array.filter (not <<< isRefactor) result.warnings
   where
   isRefactor (LintWarning w) = w.severity == Refactor
 
@@ -277,8 +286,16 @@ mkInitializeResponse reqId =
     , id: reqId
     , result:
         { capabilities:
-            { textDocumentSync: 1  -- Full sync
+            { textDocumentSync: 1 -- Full sync
             , codeActionProvider: true
+            , completionProvider:
+                { triggerCharacters: [ "{", ",", "#" ]
+                , resolveProvider: false
+                }
+            , signatureHelpProvider:
+                { triggerCharacters: [ ":", " ", "#" ]
+                , retriggerCharacters: [ " ", "(", ")" ]
+                }
             , workspace:
                 { workspaceFolders:
                     { supported: true
@@ -315,34 +332,29 @@ foreign import mkNull :: forall a. a -> Foreign
 
 -- | Helper to get a string field from Foreign
 getField :: String -> Foreign -> Maybe String
-getField key obj = 
-  if hasKey key obj 
-    then Just (unsafeCoerce (getKey key obj))
-    else Nothing
+getField key obj =
+  if hasKey key obj then Just (unsafeCoerce (getKey key obj))
+  else Nothing
 
 getFieldInt :: String -> Foreign -> Maybe Int
-getFieldInt key obj = 
-  if hasKey key obj 
-    then Just (unsafeCoerce (getKey key obj))
-    else Nothing
+getFieldInt key obj =
+  if hasKey key obj then Just (unsafeCoerce (getKey key obj))
+  else Nothing
 
 getFieldObj :: String -> Foreign -> Maybe Foreign
-getFieldObj key obj = 
-  if hasKey key obj 
-    then Just (getKey key obj)
-    else Nothing
+getFieldObj key obj =
+  if hasKey key obj then Just (getKey key obj)
+  else Nothing
 
 getFieldArr :: String -> Foreign -> Maybe (Array Foreign)
-getFieldArr key obj = 
-  if hasKey key obj 
-    then Just (unsafeCoerce (getKey key obj))
-    else Nothing
+getFieldArr key obj =
+  if hasKey key obj then Just (unsafeCoerce (getKey key obj))
+  else Nothing
 
 getFieldBool :: String -> Foreign -> Maybe Boolean
-getFieldBool key obj = 
-  if hasKey key obj 
-    then Just (unsafeCoerce (getKey key obj))
-    else Nothing
+getFieldBool key obj =
+  if hasKey key obj then Just (unsafeCoerce (getKey key obj))
+  else Nothing
 
 foreign import hasKey :: String -> Foreign -> Boolean
 foreign import getKey :: String -> Foreign -> Foreign
@@ -351,56 +363,59 @@ foreign import getKey :: String -> Foreign -> Foreign
 -- | Expected format: { "purslint": { "disabledRules": ["RuleId1", "RuleId2"] } }
 -- | Or: { "purslint.disabledRules": ["RuleId1", "RuleId2"] }
 -- | Or: { "purslint.enabled": false } to disable all rules
-parseSettings :: Foreign -> Config
-parseSettings settings =
+parseSettings :: Registry.PluginRegistry -> Foreign -> Config
+parseSettings reg settings =
   -- Try to get purslint.enabled first
   case getFieldObj "purslint" settings of
     Just purslintObj ->
       -- Check if all rules are disabled
       case getFieldBool "enabled" purslintObj of
-        Just false -> 
-          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules registry), plugins: [], pluginOptions: Nothing }  -- Disable all rules
+        Just false ->
+          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [], pluginOptions: Nothing } -- Disable all rules
         _ ->
           -- Get disabled rules list
           case getFieldArr "disabledRules" purslintObj of
-            Just arr -> 
+            Just arr ->
               { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
             Nothing -> defaultConfig
     Nothing ->
       -- Try flat format: purslint.disabledRules
       case getFieldArr "purslint.disabledRules" settings of
-        Just arr -> 
+        Just arr ->
           { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
         Nothing ->
           -- Try purslint.enabled
           case getFieldBool "purslint.enabled" settings of
-            Just false -> 
-              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules registry), plugins: [], pluginOptions: Nothing }
+            Just false ->
+              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [], pluginOptions: Nothing }
             _ -> defaultConfig
 
   where
   parseRuleId :: Foreign -> Maybe RuleId
-  parseRuleId f = 
+  parseRuleId f =
     -- Try to coerce to string
-    let s = unsafeCoerce f :: String
-    in if s == "" then Nothing else Just (RuleId s)
+    let
+      s = unsafeCoerce f :: String
+    in
+      if s == "" then Nothing else Just (RuleId s)
 
 -- | Handle a single message
 handleMessage :: Ref LSPState -> Foreign -> Effect Unit
 handleMessage stateRef msg = do
   let method = fromMaybe "" (getField "method" msg)
   let reqId = fromMaybe 0 (getFieldInt "id" msg)
-  
+
   Stdio.logMessage $ "Method: " <> method
-  
+
   if method == "initialize" then do
     Stdio.logMessage "Handling initialize"
     -- Parse initial settings from initializationOptions if present
     case getFieldObj "params" msg of
-      Just params -> 
+      Just params ->
         case getFieldObj "initializationOptions" params of
           Just options -> do
-            let config = parseSettings options
+            state <- Ref.read stateRef
+            let config = parseSettings state.registry options
             Ref.modify_ (_ { config = config }) stateRef
             Stdio.logMessage $ "Initial config loaded, disabled: " <> show (Array.length config.disabledRules)
           Nothing -> pure unit
@@ -416,6 +431,10 @@ handleMessage stateRef msg = do
     handleDidChange stateRef msg
   else if method == "textDocument/didClose" then do
     handleDidClose stateRef msg
+  else if method == "textDocument/completion" then do
+    handleCompletion stateRef msg reqId
+  else if method == "textDocument/signatureHelp" then do
+    handleSignatureHelp stateRef msg reqId
   else if method == "textDocument/codeAction" then do
     handleCodeAction stateRef msg reqId
   else if method == "shutdown" then do
@@ -435,7 +454,8 @@ handleDidChangeConfiguration stateRef msg = do
       case getFieldObj "settings" params of
         Nothing -> pure unit
         Just settings -> do
-          let config = parseSettings settings
+          state <- Ref.read stateRef
+          let config = parseSettings state.registry settings
           Ref.modify_ (_ { config = config }) stateRef
           Stdio.logMessage $ "Config updated, disabled rules: " <> show (Array.length config.disabledRules)
 
@@ -444,7 +464,7 @@ handleDidOpen stateRef msg = do
   Stdio.logMessage "Document opened"
   case getFieldObj "params" msg of
     Nothing -> pure unit
-    Just params -> 
+    Just params ->
       case getFieldObj "textDocument" params of
         Nothing -> pure unit
         Just textDoc -> do
@@ -453,8 +473,9 @@ handleDidOpen stateRef msg = do
           -- Store document content
           Ref.modify_ (\s -> s { documents = Map.insert uri text s.documents }) stateRef
           state <- Ref.read stateRef
-          let diagnostics = lintDocument state.config text
+          let diagnostics = lintDocument state.registry state.config text
           Stdio.writeMessage $ mkPublishDiagnostics uri diagnostics
+          triggerIndexing stateRef text
 
 handleDidChange :: Ref LSPState -> Foreign -> Effect Unit
 handleDidChange stateRef msg = do
@@ -462,12 +483,13 @@ handleDidChange stateRef msg = do
   case getFieldObj "params" msg of
     Nothing -> pure unit
     Just params -> do
-      let uri = fromMaybe "" $ do
-            textDoc <- getFieldObj "textDocument" params
-            getField "uri" textDoc
+      let
+        uri = fromMaybe "" $ do
+          textDoc <- getFieldObj "textDocument" params
+          getField "uri" textDoc
       case getFieldArr "contentChanges" params of
         Nothing -> pure unit
-        Just changes -> 
+        Just changes ->
           case Array.head changes of
             Nothing -> pure unit
             Just change -> do
@@ -475,7 +497,7 @@ handleDidChange stateRef msg = do
               -- Update stored document content
               Ref.modify_ (\s -> s { documents = Map.insert uri text s.documents }) stateRef
               state <- Ref.read stateRef
-              let diagnostics = lintDocument state.config text
+              let diagnostics = lintDocument state.registry state.config text
               Stdio.writeMessage $ mkPublishDiagnostics uri diagnostics
 
 handleDidClose :: Ref LSPState -> Foreign -> Effect Unit
@@ -483,7 +505,7 @@ handleDidClose stateRef msg = do
   Stdio.logMessage "Document closed"
   case getFieldObj "params" msg of
     Nothing -> pure unit
-    Just params -> 
+    Just params ->
       case getFieldObj "textDocument" params of
         Nothing -> pure unit
         Just textDoc -> do
@@ -491,6 +513,155 @@ handleDidClose stateRef msg = do
           -- Remove document from store
           Ref.modify_ (\s -> s { documents = Map.delete uri s.documents }) stateRef
           Stdio.writeMessage $ mkPublishDiagnostics uri []
+
+triggerIndexing :: Ref LSPState -> String -> Effect Unit
+triggerIndexing stateRef text = launchAff_ do
+  result <- try do
+    state <- liftEffect $ Ref.read stateRef
+    port <- case state.pscIdePort of
+      Just p -> pure p
+      Nothing -> do
+        p <- IDE.readPscIdePort
+        liftEffect do
+          Ref.modify_ (_ { pscIdePort = Just p }) stateRef
+          Ref.write (Just p) state.portRef
+        pure p
+    Indexer.indexFileImports state.propsDb port text
+  case result of
+    Left err -> liftEffect $ Stdio.logMessage $ "Indexing failed: " <> show err
+    Right _ -> pure unit
+
+handleCompletion :: Ref LSPState -> Foreign -> Int -> Effect Unit
+handleCompletion stateRef msg reqId = do
+  state <- Ref.read stateRef
+  case getFieldObj "params" msg of
+    Nothing -> Stdio.writeMessage $ mkCompletionResponse reqId []
+    Just params -> do
+      let
+        uri = fromMaybe "" $ do
+          textDoc <- getFieldObj "textDocument" params
+          getField "uri" textDoc
+      let
+        line = fromMaybe 0 $ do
+          pos <- getFieldObj "position" params
+          getFieldInt "line" pos
+      let
+        char = fromMaybe 0 $ do
+          pos <- getFieldObj "position" params
+          getFieldInt "character" pos
+      case Map.lookup uri state.documents of
+        Nothing -> Stdio.writeMessage $ mkCompletionResponse reqId []
+        Just content -> launchAff_ do
+          let providers = Registry.getCompletionProviders state.config.plugins state.registry
+          completions <- foldMap (\p -> p.provide content line char) providers
+          liftEffect $ Stdio.writeMessage $ mkCompletionResponse reqId completions
+
+mkCompletionResponse :: Int -> Array { label :: String, kind :: CompletionItemKind, detail :: Maybe String, documentation :: Maybe String, insertText :: Maybe String } -> String
+mkCompletionResponse reqId items =
+  Stdio.stringifyJSON $ unsafeCoerce
+    { jsonrpc: "2.0"
+    , id: reqId
+    , result: map completionToForeign items
+    }
+
+completionToForeign :: { label :: String, kind :: CompletionItemKind, detail :: Maybe String, documentation :: Maybe String, insertText :: Maybe String } -> Foreign
+completionToForeign item =
+  JSON.write
+    { label: item.label
+    , kind: completionItemKindToInt item.kind
+    , detail: item.detail
+    , documentation: item.documentation
+    , insertText: item.insertText
+    }
+
+completionItemKindToInt :: CompletionItemKind -> Int
+completionItemKindToInt CompletionField = 5
+completionItemKindToInt CompletionFunction = 3
+completionItemKindToInt CompletionVariable = 6
+completionItemKindToInt CompletionKeyword = 14
+
+handleSignatureHelp :: Ref LSPState -> Foreign -> Int -> Effect Unit
+handleSignatureHelp stateRef msg reqId = do
+  state <- Ref.read stateRef
+  case getFieldObj "params" msg of
+    Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
+    Just params -> do
+      let
+        uri = fromMaybe "" $ do
+          textDoc <- getFieldObj "textDocument" params
+          getField "uri" textDoc
+      let
+        line = fromMaybe 0 $ do
+          pos <- getFieldObj "position" params
+          getFieldInt "line" pos
+      let
+        char = fromMaybe 0 $ do
+          pos <- getFieldObj "position" params
+          getFieldInt "character" pos
+      let
+        triggerKind = fromMaybe 0 $ do
+          ctx <- getFieldObj "context" params
+          getFieldInt "triggerKind" ctx
+      let
+        isRetrigger = fromMaybe "" $ do
+          ctx <- getFieldObj "context" params
+          getField "isRetrigger" ctx
+      let
+        triggerChar = fromMaybe "" $ do
+          ctx <- getFieldObj "context" params
+          getField "triggerCharacter" ctx
+      case Map.lookup uri state.documents of
+        Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
+        Just content -> launchAff_ do
+          let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
+          liftEffect $ Stdio.logMessage $ "SignatureHelp: " <> show (Array.length providers) <> " providers, line=" <> show line <> " char=" <> show char <> " triggerKind=" <> show triggerKind <> " retrigger=" <> isRetrigger <> " triggerChar=" <> show triggerChar
+          sigResult <- try $ findFirstResult providers content line char
+          case sigResult of
+            Left err -> liftEffect do
+              Stdio.logMessage $ "SignatureHelp error: " <> show err
+              Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
+            Right result -> liftEffect do
+              Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                Nothing -> "Nothing"
+                Just _ -> "Just ..."
+              Stdio.writeMessage $ mkSignatureHelpResponse reqId result
+
+findFirstResult :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
+findFirstResult providers content line char = go providers
+  where
+  go [] = pure Nothing
+  go ps = case Array.uncons ps of
+    Nothing -> pure Nothing
+    Just { head: p, tail } -> do
+      result <- p.provide content line char
+      case result of
+        Just r -> pure (Just r)
+        Nothing -> go tail
+
+mkSignatureHelpResponse :: Int -> Maybe SignatureHelp -> String
+mkSignatureHelpResponse reqId Nothing =
+  Stdio.stringifyJSON $ unsafeCoerce
+    { jsonrpc: "2.0"
+    , id: reqId
+    , result: mkNull unit
+    }
+mkSignatureHelpResponse reqId (Just help) =
+  Stdio.stringifyJSON $ unsafeCoerce
+    { jsonrpc: "2.0"
+    , id: reqId
+    , result: JSON.write
+        { signatures: map
+            ( \sig -> JSON.write
+                { label: sig.label
+                , documentation: sig.documentation
+                , parameters: map (\p -> JSON.write { label: p.label, documentation: p.documentation }) sig.parameters
+                }
+            )
+            help.signatures
+        , activeSignature: help.activeSignature
+        , activeParameter: help.activeParameter
+        }
+    }
 
 handleCodeAction :: Ref LSPState -> Foreign -> Int -> Effect Unit
 handleCodeAction stateRef msg reqId = do
@@ -500,46 +671,53 @@ handleCodeAction stateRef msg reqId = do
     Nothing -> Stdio.writeMessage $ mkCodeActionResponse reqId []
     Just params -> do
       -- Get the document URI
-      let uri = fromMaybe "" $ do
-            textDoc <- getFieldObj "textDocument" params
-            getField "uri" textDoc
-      
+      let
+        uri = fromMaybe "" $ do
+          textDoc <- getFieldObj "textDocument" params
+          getField "uri" textDoc
+
       -- Get the requested range
       let requestedRange = getFieldObj "range" params
-      
+
       -- Get diagnostics from the request context (for regular rules)
-      let diagnostics = fromMaybe [] $ do
-            context <- getFieldObj "context" params
-            getFieldArr "diagnostics" context
-      
+      let
+        diagnostics = fromMaybe [] $ do
+          context <- getFieldObj "context" params
+          getFieldArr "diagnostics" context
+
       -- Convert diagnostics to code actions (quickfix + disable rule)
       let diagnosticActions = Array.concat $ map (diagnosticToCodeActions uri) diagnostics
-      
+
       -- Get refactor actions from Refactor-severity rules
-      let refactorActions = case Map.lookup uri state.documents of
-            Nothing -> []
-            Just content -> getRefactorActions state.config uri requestedRange content
-      
+      let
+        refactorActions = case Map.lookup uri state.documents of
+          Nothing -> []
+          Just content -> getRefactorActions state.registry state.config uri requestedRange content
+
       let actions = diagnosticActions <> refactorActions
-      
+
       Stdio.logMessage $ "Returning " <> show (Array.length actions) <> " code actions"
       Stdio.writeMessage $ mkCodeActionResponse reqId actions
 
 -- | Get code actions from Refactor-severity rules
-getRefactorActions :: Config -> String -> Maybe Foreign -> String -> Array Foreign
-getRefactorActions config uri maybeRange content =
-  let rules = getEnabledRules config
-  in case runRules rules (SourceCode content) of
-    Left _ -> []
-    Right (LintResult result) ->
-      let refactorWarnings = Array.filter isRefactor result.warnings
+getRefactorActions :: Registry.PluginRegistry -> Config -> String -> Maybe Foreign -> String -> Array Foreign
+getRefactorActions reg config uri maybeRange content =
+  let
+    rules = getEnabledRules reg config
+  in
+    case runRules rules (SourceCode content) of
+      Left _ -> []
+      Right (LintResult result) ->
+        let
+          refactorWarnings = Array.filter isRefactor result.warnings
           inRangeWarnings = case maybeRange of
             Nothing -> refactorWarnings
             Just range -> Array.filter (warningInRange range) refactorWarnings
-      in Array.mapMaybe (warningToRefactorAction uri) inRangeWarnings
+        in
+          Array.mapMaybe (warningToRefactorAction uri) inRangeWarnings
   where
   isRefactor (LintWarning w) = w.severity == Refactor
-  
+
   warningInRange :: Foreign -> LintWarning -> Boolean
   warningInRange range (LintWarning w) =
     let
@@ -547,14 +725,15 @@ getRefactorActions config uri maybeRange content =
       endLine = fromMaybe 0 $ getFieldObj "end" range >>= getFieldInt "line"
     in
       w.range.start.line <= endLine && w.range.end.line >= startLine
-  
+
   warningToRefactorAction :: String -> LintWarning -> Maybe Foreign
   warningToRefactorAction docUri (LintWarning w) = do
     Suggestion sug <- w.suggestion
-    let range =
-          { start: { line: w.range.start.line, character: w.range.start.column }
-          , end: { line: w.range.end.line, character: w.range.end.column }
-          }
+    let
+      range =
+        { start: { line: w.range.start.line, character: w.range.start.column }
+        , end: { line: w.range.end.line, character: w.range.end.column }
+        }
     pure $ mkRefactorAction (unwrap sug.description) docUri range (unwrap sug.replacement)
 
 -- | Create a refactor code action (no associated diagnostic)
@@ -566,11 +745,11 @@ mkRefactorAction title uri range newText =
     , isPreferred: false
     , edit:
         { documentChanges:
-            [ { textDocument: 
+            [ { textDocument:
                   { uri: uri
                   , version: mkNull unit
                   }
-              , edits: [{ range: range, newText: newText }]
+              , edits: [ { range: range, newText: newText } ]
               }
             ]
         }
@@ -578,27 +757,26 @@ mkRefactorAction title uri range newText =
 
 -- | Convert a diagnostic to code actions (quickfix + disable rule)
 diagnosticToCodeActions :: String -> Foreign -> Array Foreign
-diagnosticToCodeActions uri diag = 
+diagnosticToCodeActions uri diag =
   case getFieldObj "data" diag of
     Nothing -> []
     Just dataField ->
       let
         -- Try to create quickfix action
-        quickfixAction = 
-          if hasKey "replacement" dataField && hasKey "description" dataField
-            then do
-              replacement <- getField "replacement" dataField
-              description <- getField "description" dataField
-              range <- getFieldObj "range" diag
-              pure $ mkCodeAction description uri range replacement diag
-            else Nothing
-        
-        -- Try to create disable rule action  
+        quickfixAction =
+          if hasKey "replacement" dataField && hasKey "description" dataField then do
+            replacement <- getField "replacement" dataField
+            description <- getField "description" dataField
+            range <- getFieldObj "range" diag
+            pure $ mkCodeAction description uri range replacement diag
+          else Nothing
+
+        -- Try to create disable rule action
         disableAction = do
           ruleId <- getField "ruleId" dataField
           pure $ mkDisableRuleAction ruleId diag
       in
-        Array.catMaybes [quickfixAction, disableAction]
+        Array.catMaybes [ quickfixAction, disableAction ]
 
 -- | Create a code action with a workspace edit
 mkCodeAction :: String -> String -> Foreign -> String -> Foreign -> Foreign
@@ -606,15 +784,15 @@ mkCodeAction title uri range newText diagnostic =
   unsafeCoerce
     { title: title
     , kind: "quickfix"
-    , diagnostics: [diagnostic]
+    , diagnostics: [ diagnostic ]
     , isPreferred: true
     , edit:
         { documentChanges:
-            [ { textDocument: 
+            [ { textDocument:
                   { uri: uri
                   , version: mkNull unit
                   }
-              , edits: [{ range: range, newText: newText }]
+              , edits: [ { range: range, newText: newText } ]
               }
             ]
         }
@@ -626,39 +804,52 @@ mkDisableRuleAction ruleId diagnostic =
   unsafeCoerce
     { title: "Disable rule: " <> ruleId
     , kind: "quickfix"
-    , diagnostics: [diagnostic]
+    , diagnostics: [ diagnostic ]
     , isPreferred: false
     , command:
         { title: "Disable rule " <> ruleId
         , command: "purslint.disableRule"
-        , arguments: [ruleId]
+        , arguments: [ ruleId ]
         }
     }
 
--- | Main loop
+-- | Main loop - event driven via async stdin reading
 mainLoop :: Ref LSPState -> Effect Unit
-mainLoop stateRef = do
-  msgStr <- Stdio.readMessage
-  case msgStr of
-    Nothing -> do
-      Stdio.logMessage "No message, exiting"
-    Just str -> do
-      Stdio.logMessage $ "Got message: " <> str
-      case Stdio.parseJSON str of
-        Nothing -> do
-          Stdio.logMessage "Failed to parse message"
-          mainLoop stateRef
-        Just msg -> do
-          handleMessage stateRef msg
-          -- Check if it was exit
-          let method = fromMaybe "" (getField "method" msg)
-          if method == "exit" 
-            then pure unit
+mainLoop stateRef =
+  Stdio.readMessageAsync \msgStr ->
+    case msgStr of
+      Nothing -> Stdio.logMessage "No message, exiting"
+      Just str -> do
+        Stdio.logMessage $ "Got message: " <> str
+        case Stdio.parseJSON str of
+          Nothing -> do
+            Stdio.logMessage "Failed to parse message"
+            mainLoop stateRef
+          Just msg -> do
+            handleMessage stateRef msg
+            let method = fromMaybe "" (getField "method" msg)
+            if method == "exit" then Stdio.logMessage "purslint-lsp exiting"
             else mainLoop stateRef
 
 main :: Effect Unit
 main = do
   Stdio.logMessage "purslint-lsp starting..."
-  stateRef <- Ref.new { config: defaultConfig { plugins = ["yoga-react"] }, documents: Map.empty }
+  db <- PropIndex.initDb ".purslint-cache/props.db"
+  portRef <- Ref.new (Nothing :: Maybe Int)
+  let getPort = Ref.read portRef
+  reactPlugin <- ReactPlugin.pluginWithDb db getPort
+  let registry = Registry.mkRegistry [ reactPlugin ]
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef }
+  launchAff_ $ pollPort portRef
   mainLoop stateRef
-  Stdio.logMessage "purslint-lsp exiting"
+
+pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
+pollPort portRef = do
+  Aff.delay (10.0 # Seconds # fromDuration)
+  result <- try IDE.readPscIdePort
+  case result of
+    Left _ -> pure unit
+    Right p -> liftEffect do
+      Ref.write (Just p) portRef
+      Stdio.logMessage $ "psc-ide port discovered: " <> show p
+  pollPort portRef

@@ -1,7 +1,9 @@
 workspace:
   packageSet:
     registry: 71.0.0
-  extraPackages: {}
+  extraPackages:
+    yoga-json:
+      path: ../purescript-yoga-json
 
 package:
   name: purslint-tests

@@ -1,13 +1,19 @@
 package:
   name: purslint-lsp
   dependencies:
+    - aff
     - arrays
     - effect
     - either
     - foreign
+    - foldable-traversable
     - maybe
     - newtype
+    - ordered-collections
     - prelude
     - purslint
     - purslint-plugin-react
+    - refs
+    - strings
     - unsafe-coerce
+    - yoga-json

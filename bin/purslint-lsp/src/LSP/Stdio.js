@@ -1,67 +1,72 @@
 // LSP stdio FFI for JavaScript
-import * as fs from 'fs';
+import * as fs from "fs";
 
-// PureScript Maybe representation that works for both standard and optimized backends
+// PureScript Maybe representation
 const mkJust = (x) => ({ tag: 1, _1: x, value0: x });
 const mkNothing = { tag: 0 };
 
-// Buffer for reading LSP messages
-let buffer = '';
+// Buffer for reading LSP messages (bytes, not strings)
+let buffer = Buffer.alloc(0);
+let messageQueue = [];
+let waitingCallback = null;
 
 // Try to parse a complete LSP message from buffer
 function tryParseMessage() {
-  // Look for Content-Length header
-  const headerMatch = buffer.match(/Content-Length:\s*(\d+)\r?\n\r?\n/);
+  const headerStr = buffer.toString("utf8", 0, Math.min(buffer.length, 256));
+  const headerMatch = headerStr.match(/Content-Length:\s*(\d+)\r?\n\r?\n/);
   if (!headerMatch) return null;
-  
-  const headerEnd = headerMatch.index + headerMatch[0].length;
+
+  const headerEnd = Buffer.byteLength(
+    headerStr.slice(0, headerMatch.index + headerMatch[0].length),
+  );
   const contentLength = parseInt(headerMatch[1], 10);
-  
-  // Check if we have the full content
+
   if (buffer.length < headerEnd + contentLength) return null;
-  
-  // Extract the message content
-  const content = buffer.slice(headerEnd, headerEnd + contentLength);
-  buffer = buffer.slice(headerEnd + contentLength);
-  
+
+  const content = buffer.toString("utf8", headerEnd, headerEnd + contentLength);
+  buffer = buffer.subarray(headerEnd + contentLength);
+
   return content;
 }
 
-// Read a message synchronously (blocking)
-// Returns Maybe String
-export const readMessage = () => {
-  // First check if we already have a complete message in buffer
-  let msg = tryParseMessage();
-  if (msg !== null) {
-    return mkJust(msg);
-  }
-  
-  // Read synchronously from stdin fd (0)
-  try {
-    while (true) {
-      const chunk = Buffer.alloc(4096);
-      let bytesRead;
-      try {
-        bytesRead = fs.readSync(0, chunk, 0, 4096);
-      } catch (e) {
-        // EAGAIN or other read error
-        return mkNothing;
-      }
-      
-      if (bytesRead === 0) {
-        // EOF
-        return mkNothing;
-      }
-      
-      buffer += chunk.toString('utf8', 0, bytesRead);
-      
-      msg = tryParseMessage();
-      if (msg !== null) {
-        return mkJust(msg);
-      }
+// Set up async stdin reading
+process.stdin.on("data", (chunk) => {
+  buffer = Buffer.concat([
+    buffer,
+    typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk,
+  ]);
+  let msg;
+  while ((msg = tryParseMessage()) !== null) {
+    if (waitingCallback) {
+      const cb = waitingCallback;
+      waitingCallback = null;
+      cb(msg)();
+    } else {
+      messageQueue.push(msg);
     }
-  } catch (e) {
-    return mkNothing;
+  }
+});
+
+process.stdin.on("end", () => {
+  if (waitingCallback) {
+    const cb = waitingCallback;
+    waitingCallback = null;
+    cb(null)();
+  }
+});
+
+// readMessageAsync :: (Maybe String -> Effect Unit) -> Effect Unit
+// Calls the callback with the next message (or Nothing on EOF)
+export const readMessageAsync = (callback) => () => {
+  if (messageQueue.length > 0) {
+    const msg = messageQueue.shift();
+    // Use setImmediate to not starve the event loop
+    setImmediate(() => callback(mkJust(msg))());
+  } else {
+    waitingCallback = (msg) => {
+      if (msg === null) return callback(mkNothing);
+      return callback(mkJust(msg));
+    };
   }
 };
 
@@ -74,7 +79,7 @@ export const writeMessage = (msg) => () => {
 
 // Log a message to stderr (for debugging)
 export const logMessage = (msg) => () => {
-  process.stderr.write('[purslint-lsp] ' + msg + '\n');
+  process.stderr.write("[purslint-lsp] " + msg + "\n");
 };
 
 // Parse JSON string to Foreign (returns Maybe Foreign)

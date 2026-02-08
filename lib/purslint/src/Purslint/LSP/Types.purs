@@ -2,25 +2,57 @@ module Purslint.LSP.Types where
 
 import Prelude
 import Data.Maybe (Maybe)
-import Data.Void (Void)
-import PureScript.CST.Types (Module)
+import Effect.Aff (Aff)
 
 type Position = { line :: Int, column :: Int }
 type Range = { start :: Position, end :: Position }
 
 data CompletionItemKind = CompletionField | CompletionFunction | CompletionVariable | CompletionKeyword
-derive instance eqCompletionItemKind :: Eq CompletionItemKind
+
+derive instance Eq CompletionItemKind
 
 type CompletionItem = { label :: String, kind :: CompletionItemKind, detail :: Maybe String, documentation :: Maybe String, insertText :: Maybe String }
 type HoverInfo = { contents :: String, range :: Maybe Range }
 
 data CodeActionKind = QuickFix | Refactor | Source
-derive instance eqCodeActionKind :: Eq CodeActionKind
+
+derive instance Eq CodeActionKind
 
 type TextEdit = { range :: Range, newText :: String }
 type WorkspaceEdit = { changes :: Array TextEdit }
 type CodeAction = { title :: String, kind :: CodeActionKind, edit :: WorkspaceEdit }
 
-type CompletionProvider = { triggerCharacters :: Array String, provide :: Module Void -> Position -> Array CompletionItem }
-type HoverProvider = { provide :: Module Void -> Position -> Maybe HoverInfo }
-type CodeActionProvider = { provide :: Module Void -> Range -> Array CodeAction }
+type CompletionProvider =
+  { triggerCharacters :: Array String
+  , provide :: String -> Int -> Int -> Aff (Array CompletionItem)
+  }
+
+type HoverProvider = { provide :: String -> Int -> Int -> Aff (Maybe HoverInfo) }
+type CodeActionProvider = { provide :: String -> Range -> Aff (Array CodeAction) }
+
+type SignatureHelpProvider =
+  { triggerCharacters :: Array String
+  , provide :: String -> Int -> Int -> Aff (Maybe SignatureHelp)
+  }
+
+type SignatureHelp =
+  { signatures :: Array SignatureInformation
+  , activeSignature :: Int
+  , activeParameter :: Int
+  }
+
+type MarkupContent =
+  { kind :: String -- "markdown" or "plaintext"
+  , value :: String
+  }
+
+type SignatureInformation =
+  { label :: String
+  , documentation :: Maybe MarkupContent
+  , parameters :: Array ParameterInformation
+  }
+
+type ParameterInformation =
+  { label :: String
+  , documentation :: Maybe MarkupContent
+  }

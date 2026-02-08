@@ -1,6 +1,7 @@
 package:
   name: purslint
   dependencies:
+    - aff
     - arrays
     - effect
     - either

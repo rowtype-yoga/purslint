@@ -5,7 +5,7 @@ import Data.Array (concat, filter)
 import Data.Foldable (elem)
 import Purslint.Plugin (Plugin)
 import Purslint.Rule (Rule)
-import Purslint.LSP.Types (CompletionProvider, HoverProvider, CodeActionProvider)
+import Purslint.LSP.Types (CompletionProvider, HoverProvider, CodeActionProvider, SignatureHelpProvider)
 
 type PluginRegistry = { plugins :: Array Plugin }
 
@@ -34,3 +34,8 @@ getCodeActionProviders :: Array String -> PluginRegistry -> Array CodeActionProv
 getCodeActionProviders enabledPlugins registry = do
   let enabledPluginObjects = filter (\p -> elem p.metadata.name enabledPlugins) registry.plugins
   concat $ map (\p -> p.capabilities.codeActionProviders) enabledPluginObjects
+
+getSignatureHelpProviders :: Array String -> PluginRegistry -> Array SignatureHelpProvider
+getSignatureHelpProviders enabledPlugins registry = do
+  let enabledPluginObjects = filter (\p -> elem p.metadata.name enabledPlugins) registry.plugins
+  concat $ map (\p -> p.capabilities.signatureHelpProviders) enabledPluginObjects

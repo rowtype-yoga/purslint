@@ -5,8 +5,9 @@ import Data.Maybe (Maybe)
 import Effect (Effect)
 import Foreign (Foreign)
 
--- | Read a JSON-RPC message from stdin
-foreign import readMessage :: Effect (Maybe String)
+-- | Read a JSON-RPC message from stdin asynchronously
+-- | Calls the callback with Just message or Nothing on EOF
+foreign import readMessageAsync :: (Maybe String -> Effect Unit) -> Effect Unit
 
 -- | Write a JSON-RPC message to stdout
 foreign import writeMessage :: String -> Effect Unit

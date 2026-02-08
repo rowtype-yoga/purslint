@@ -5,6 +5,7 @@
         "path": "lib/purslint",
         "core": {
           "dependencies": [
+            "aff",
             "arrays",
             "effect",
             "either",
@@ -20,12 +21,14 @@
             "tuples"
           ],
           "build_plan": [
+            "aff",
             "arrays",
             "bifunctors",
             "catenable-lists",
             "const",
             "contravariant",
             "control",
+            "datetime",
             "distributive",
             "effect",
             "either",
@@ -50,6 +53,7 @@
             "numbers",
             "ordered-collections",
             "orders",
+            "parallel",
             "partial",
             "prelude",
             "profunctor",
@@ -169,23 +173,31 @@
         "path": "bin/purslint-lsp",
         "core": {
           "dependencies": [
+            "aff",
             "arrays",
             "effect",
             "either",
+            "foldable-traversable",
             "foreign",
             "maybe",
             "newtype",
+            "ordered-collections",
             "prelude",
             "purslint",
             "purslint-plugin-react",
-            "unsafe-coerce"
+            "refs",
+            "strings",
+            "unsafe-coerce",
+            "yoga-json"
           ],
           "build_plan": [
             "aff",
             "aff-promise",
+            "arraybuffer-types",
             "arrays",
             "bifunctors",
             "catenable-lists",
+            "console",
             "const",
             "contravariant",
             "control",
@@ -198,6 +210,7 @@
             "exists",
             "foldable-traversable",
             "foreign",
+            "foreign-object",
             "free",
             "functions",
             "functors",
@@ -205,12 +218,21 @@
             "identity",
             "integers",
             "invariant",
+            "js-bigints",
+            "js-date",
             "language-cst-parser",
             "lazy",
             "lists",
             "maybe",
             "newtype",
+            "node-buffer",
+            "node-event-emitter",
+            "node-fs",
+            "node-path",
+            "node-streams",
             "nonempty",
+            "now",
+            "nullable",
             "numbers",
             "ordered-collections",
             "orders",
@@ -220,6 +242,7 @@
             "profunctor",
             "purslint",
             "purslint-plugin-react",
+            "record",
             "refs",
             "safe-coerce",
             "st",
@@ -230,7 +253,10 @@
             "type-equality",
             "typelevel-prelude",
             "unfoldable",
-            "unsafe-coerce"
+            "unsafe-coerce",
+            "variant",
+            "yoga-json",
+            "yoga-tree"
           ]
         },
         "test": {
@@ -245,12 +271,17 @@
             "aff",
             "aff-promise",
             "arrays",
+            "console",
             "effect",
             "either",
+            "exceptions",
+            "foldable-traversable",
             "foreign",
             "integers",
             "language-cst-parser",
             "maybe",
+            "node-fs",
+            "nullable",
             "prelude",
             "purslint",
             "strings",
@@ -259,9 +290,11 @@
           "build_plan": [
             "aff",
             "aff-promise",
+            "arraybuffer-types",
             "arrays",
             "bifunctors",
             "catenable-lists",
+            "console",
             "const",
             "contravariant",
             "control",
@@ -281,12 +314,20 @@
             "identity",
             "integers",
             "invariant",
+            "js-date",
             "language-cst-parser",
             "lazy",
             "lists",
             "maybe",
             "newtype",
+            "node-buffer",
+            "node-event-emitter",
+            "node-fs",
+            "node-path",
+            "node-streams",
             "nonempty",
+            "now",
+            "nullable",
             "numbers",
             "ordered-collections",
             "orders",
@@ -972,7 +1013,11 @@
         "zipperarray": "2.0.0"
       }
     },
-    "extra_packages": {}
+    "extra_packages": {
+      "yoga-json": {
+        "path": "../purescript-yoga-json"
+      }
+    }
   },
   "packages": {
     "aff": {
@@ -1347,6 +1392,16 @@
         "prelude"
       ]
     },
+    "js-bigints": {
+      "type": "registry",
+      "version": "2.2.1",
+      "integrity": "sha256-r1rE6Olv5b3JrP32lY2uKJ+eBRTsrVnC983K8VWwqe4=",
+      "dependencies": [
+        "integers",
+        "maybe",
+        "prelude"
+      ]
+    },
     "js-date": {
       "type": "registry",
       "version": "8.0.0",
@@ -1715,6 +1770,16 @@
         "tuples"
       ]
     },
+    "record": {
+      "type": "registry",
+      "version": "4.0.0",
+      "integrity": "sha256-WQ8fqp4X1wTA70J4qUcPW4Z7DCwx6e5KJnT/EuTdWSc=",
+      "dependencies": [
+        "functions",
+        "prelude",
+        "unsafe-coerce"
+      ]
+    },
     "refs": {
       "type": "registry",
       "version": "6.0.0",
@@ -1845,6 +1910,73 @@
       "version": "6.0.0",
       "integrity": "sha256-0L1QsaY20OILjfU5TV72d3U/tSjhmL9hJ32WMp857Lk=",
       "dependencies": []
+    },
+    "variant": {
+      "type": "registry",
+      "version": "8.0.0",
+      "integrity": "sha256-Ydrgl8liWEwYQOWW76PdZtg3vxKpoKgsnmFyTLgZkoU=",
+      "dependencies": [
+        "enums",
+        "lists",
+        "maybe",
+        "partial",
+        "prelude",
+        "record",
+        "tuples",
+        "unsafe-coerce"
+      ]
+    },
+    "yoga-json": {
+      "type": "local",
+      "path": "../purescript-yoga-json",
+      "dependencies": [
+        "arrays",
+        "bifunctors",
+        "control",
+        "datetime",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "foreign",
+        "foreign-object",
+        "free",
+        "identity",
+        "integers",
+        "js-bigints",
+        "js-date",
+        "lists",
+        "maybe",
+        "newtype",
+        "nullable",
+        "numbers",
+        "ordered-collections",
+        "partial",
+        "prelude",
+        "record",
+        "safe-coerce",
+        "strings",
+        "transformers",
+        "tuples",
+        "typelevel-prelude",
+        "unsafe-coerce",
+        "variant",
+        "yoga-tree"
+      ]
+    },
+    "yoga-tree": {
+      "type": "registry",
+      "version": "1.0.0",
+      "integrity": "sha256-s8rIVEQkRi1VrMc92T9ceXcY0X6r5A4QqT6f7GgmDQI=",
+      "dependencies": [
+        "arrays",
+        "control",
+        "foldable-traversable",
+        "free",
+        "maybe",
+        "prelude",
+        "tailrec"
+      ]
     }
   }
 }

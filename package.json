@@ -18,7 +18,8 @@
     "test": "spago test",
     "test:lsp": "node test-lsp/test-lsp.mjs",
     "test:vscode": "cd vscode-extension && npm test",
-    "test:all": "npm test && npm run test:lsp && npm run test:vscode"
+    "test:completion": "bunx vitest run test-lsp/completion.test.mjs",
+    "test:all": "npm test && npm run test:lsp && npm run test:completion && npm run test:vscode"
   },
   "keywords": [
     "purescript",
@@ -44,6 +45,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.27.2",
-    "purs-backend-es": "^1.4.3"
+    "purs-backend-es": "^1.4.3",
+    "vitest": "^4.0.18"
   }
 }
