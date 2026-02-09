@@ -2,7 +2,7 @@
   "name": "purslint",
   "displayName": "Purslint",
   "description": "PureScript linter inspired by hlint",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "RowtypeYoga",
   "icon": "purslint.png",
   "repository": {

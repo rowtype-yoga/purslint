@@ -10,10 +10,13 @@ impl zed::Extension for PurslintExtension {
     fn language_server_command(
         &mut self,
         _language_server_id: &zed::LanguageServerId,
-        _worktree: &zed::Worktree,
+        worktree: &zed::Worktree,
     ) -> Result<zed::Command> {
+        let path = worktree
+            .which("purslint-lsp")
+            .unwrap_or_else(|| "purslint-lsp".to_string());
         Ok(zed::Command {
-            command: "purslint-lsp".to_string(),
+            command: path,
             args: vec![],
             env: Default::default(),
         })

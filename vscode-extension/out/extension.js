@@ -39,33 +39,33 @@ const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
 let client;
 function activate(context) {
-    const config = vscode.workspace.getConfiguration('purslint');
-    if (!config.get('enable', true)) {
+    const config = vscode.workspace.getConfiguration("purslint");
+    if (!config.get("enable", true)) {
         return;
     }
     // Get server path from config or use default
-    let serverPath = config.get('serverPath', '');
+    let serverPath = config.get("serverPath", "");
     if (!serverPath) {
         // Default to the purslint project location
-        serverPath = '/Users/mark/Developer/purslint/dist/purslint-lsp.js';
+        serverPath = "/Users/mark/Developer/purslint/dist/purslint-lsp.js";
     }
     const serverOptions = {
         run: {
             module: serverPath,
-            transport: node_1.TransportKind.stdio
+            transport: node_1.TransportKind.stdio,
         },
         debug: {
             module: serverPath,
-            transport: node_1.TransportKind.stdio
-        }
+            transport: node_1.TransportKind.stdio,
+        },
     };
     const clientOptions = {
-        documentSelector: [{ scheme: 'file', language: 'purescript' }],
+        documentSelector: [{ scheme: "file", language: "purescript" }],
         synchronize: {
-            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.purs')
-        }
+            fileEvents: vscode.workspace.createFileSystemWatcher("**/*.purs"),
+        },
     };
-    client = new node_1.LanguageClient('purslint', 'Purslint', serverOptions, clientOptions);
+    client = new node_1.LanguageClient("purslint", "Purslint", serverOptions, clientOptions);
     client.start();
 }
 function deactivate() {

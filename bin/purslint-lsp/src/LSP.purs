@@ -106,13 +106,15 @@ import Unsafe.Coerce (unsafeCoerce)
 import Yoga.JSON as JSON
 import Purslint.Plugin.React.PropIndex as PropIndex
 import Purslint.Plugin.React.Indexer as Indexer
-import Effect.Aff (Aff, launchAff_, try)
+import Effect.Aff (Aff, Fiber, launchAff_, try, forkAff, killFiber)
 import Effect.Aff as Aff
-import Data.Time.Duration (Seconds(..), fromDuration)
+import Effect.Exception (error)
+import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
 import Purslint.Plugin.React.SQLite as SQLite
 import Data.Foldable (foldMap)
+import Data.Traversable (traverse)
 
 allRules :: Array Rule
 allRules =
@@ -205,7 +207,7 @@ allRules =
 getEnabledRules :: Registry.PluginRegistry -> Config -> Array Rule
 getEnabledRules reg config = do
   let pluginRules = Registry.getEnabledRules config.plugins reg
-  filterRules pluginRules config
+  filterRules (allRules <> pluginRules) config
 
 -- | LSP server state
 type LSPState =
@@ -215,6 +217,7 @@ type LSPState =
   , pscIdePort :: Maybe Int
   , registry :: Registry.PluginRegistry
   , portRef :: Ref (Maybe Int)
+  , lintFiber :: Ref (Maybe (Fiber Unit))
   }
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
@@ -289,7 +292,7 @@ mkInitializeResponse reqId =
             { textDocumentSync: 1 -- Full sync
             , codeActionProvider: true
             , completionProvider:
-                { triggerCharacters: [ "{", ",", "#" ]
+                { triggerCharacters: [ "{", ",", "#", " " ]
                 , resolveProvider: false
                 }
             , signatureHelpProvider:
@@ -470,11 +473,8 @@ handleDidOpen stateRef msg = do
         Just textDoc -> do
           let uri = fromMaybe "" (getField "uri" textDoc)
           let text = fromMaybe "" (getField "text" textDoc)
-          -- Store document content
           Ref.modify_ (\s -> s { documents = Map.insert uri text s.documents }) stateRef
-          state <- Ref.read stateRef
-          let diagnostics = lintDocument state.registry state.config text
-          Stdio.writeMessage $ mkPublishDiagnostics uri diagnostics
+          debounceLint stateRef uri text
           triggerIndexing stateRef text
 
 handleDidChange :: Ref LSPState -> Foreign -> Effect Unit
@@ -494,11 +494,26 @@ handleDidChange stateRef msg = do
             Nothing -> pure unit
             Just change -> do
               let text = fromMaybe "" (getField "text" change)
-              -- Update stored document content
               Ref.modify_ (\s -> s { documents = Map.insert uri text s.documents }) stateRef
-              state <- Ref.read stateRef
-              let diagnostics = lintDocument state.registry state.config text
-              Stdio.writeMessage $ mkPublishDiagnostics uri diagnostics
+              debounceLint stateRef uri text
+
+debounceLint :: Ref LSPState -> String -> String -> Effect Unit
+debounceLint stateRef uri text = do
+  state <- Ref.read stateRef
+  prevFiber <- Ref.read state.lintFiber
+  case prevFiber of
+    Just fiber -> launchAff_ $ killFiber (error "debounce") fiber
+    Nothing -> pure unit
+  launchAff_ do
+    fiber <- forkAff do
+      Aff.delay (Milliseconds 200.0)
+      liftEffect do
+        s <- Ref.read stateRef
+        -- Re-read latest document content in case it changed during debounce
+        let latestText = fromMaybe text (Map.lookup uri s.documents)
+        let diagnostics = lintDocument s.registry s.config latestText
+        Stdio.writeMessage $ mkPublishDiagnostics uri diagnostics
+    liftEffect $ Ref.write (Just fiber) state.lintFiber
 
 handleDidClose :: Ref LSPState -> Foreign -> Effect Unit
 handleDidClose stateRef msg = do
@@ -516,8 +531,8 @@ handleDidClose stateRef msg = do
 
 triggerIndexing :: Ref LSPState -> String -> Effect Unit
 triggerIndexing stateRef text = launchAff_ do
+  state <- liftEffect $ Ref.read stateRef
   result <- try do
-    state <- liftEffect $ Ref.read stateRef
     port <- case state.pscIdePort of
       Just p -> pure p
       Nothing -> do
@@ -528,7 +543,9 @@ triggerIndexing stateRef text = launchAff_ do
         pure p
     Indexer.indexFileImports state.propsDb port text
   case result of
-    Left err -> liftEffect $ Stdio.logMessage $ "Indexing failed: " <> show err
+    Left err -> liftEffect do
+      Ref.modify_ (_ { pscIdePort = Nothing }) stateRef
+      Stdio.logMessage $ "Indexing failed: " <> show err
     Right _ -> pure unit
 
 handleCompletion :: Ref LSPState -> Foreign -> Int -> Effect Unit
@@ -615,28 +632,30 @@ handleSignatureHelp stateRef msg reqId = do
         Just content -> launchAff_ do
           let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
           liftEffect $ Stdio.logMessage $ "SignatureHelp: " <> show (Array.length providers) <> " providers, line=" <> show line <> " char=" <> show char <> " triggerKind=" <> show triggerKind <> " retrigger=" <> isRetrigger <> " triggerChar=" <> show triggerChar
-          sigResult <- try $ findFirstResult providers content line char
+          sigResult <- try $ collectAllResults providers content line char
           case sigResult of
             Left err -> liftEffect do
               Stdio.logMessage $ "SignatureHelp error: " <> show err
               Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
             Right result -> liftEffect do
+              let response = mkSignatureHelpResponse reqId result
               Stdio.logMessage $ "SignatureHelp result: " <> case result of
                 Nothing -> "Nothing"
                 Just _ -> "Just ..."
-              Stdio.writeMessage $ mkSignatureHelpResponse reqId result
+              Stdio.logMessage $ "SignatureHelp response: " <> response
+              Stdio.writeMessage response
 
-findFirstResult :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
-findFirstResult providers content line char = go providers
-  where
-  go [] = pure Nothing
-  go ps = case Array.uncons ps of
-    Nothing -> pure Nothing
-    Just { head: p, tail } -> do
-      result <- p.provide content line char
-      case result of
-        Just r -> pure (Just r)
-        Nothing -> go tail
+collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
+collectAllResults providers content line char = do
+  results <- Array.catMaybes <$> traverse (\p -> p.provide content line char) providers
+  let allSigs = Array.concatMap _.signatures results
+  case Array.length allSigs of
+    0 -> pure Nothing
+    _ -> pure $ Just
+      { signatures: allSigs
+      , activeSignature: 0
+      , activeParameter: 0
+      }
 
 mkSignatureHelpResponse :: Int -> Maybe SignatureHelp -> String
 mkSignatureHelpResponse reqId Nothing =
@@ -836,10 +855,11 @@ main = do
   Stdio.logMessage "purslint-lsp starting..."
   db <- PropIndex.initDb ".purslint-cache/props.db"
   portRef <- Ref.new (Nothing :: Maybe Int)
+  lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
   let getPort = Ref.read portRef
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef }
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
   launchAff_ $ pollPort portRef
   mainLoop stateRef
 

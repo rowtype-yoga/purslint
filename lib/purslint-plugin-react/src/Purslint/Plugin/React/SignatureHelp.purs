@@ -36,28 +36,9 @@ import Effect.Ref as Ref
 import Unsafe.Coerce (unsafeCoerce)
 
 propsSignatureHelpProvider :: SQLite.Database -> SignatureHelpProvider
-propsSignatureHelpProvider db =
-  { triggerCharacters: [ ":" ]
-  , provide: \content line char ->
-      case (CursorContext.analyzeContext content line char).position of
-        CursorContext.FieldValue ->
-          case extractContext content line char of
-            Nothing -> pure Nothing
-            Just ctx -> do
-              result <- liftEffect $ PropIndex.lookupFieldType db ctx.identifier ctx.fieldName
-              pure case result of
-                Nothing -> Nothing
-                Just fieldType -> Just
-                  { signatures:
-                      [ { label: ctx.fieldName <> " :: " <> fieldType
-                        , documentation: Nothing
-                        , parameters: [ { label: ctx.fieldName, documentation: Just { kind: "markdown", value: fieldType } } ]
-                        }
-                      ]
-                  , activeSignature: 0
-                  , activeParameter: 0
-                  }
-        _ -> pure Nothing
+propsSignatureHelpProvider _db =
+  { triggerCharacters: []
+  , provide: \_content _line _char -> pure Nothing
   }
 
 functionSignatureHelpProvider :: SQLite.Database -> Effect (Maybe Int) -> Effect SignatureHelpProvider
@@ -67,6 +48,7 @@ functionSignatureHelpProvider db getPort = do
     { triggerCharacters: [ " " ]
     , provide: \content line char -> do
         let ctx = CursorContext.analyzeContext content line char
+        log $ "fnSigHelp: position=" <> show ctx.position <> " functionName=" <> show ctx.functionName <> " argIndex=" <> show ctx.argIndex
         case ctx.position of
           CursorContext.FunctionArg ->
             case ctx.functionName of

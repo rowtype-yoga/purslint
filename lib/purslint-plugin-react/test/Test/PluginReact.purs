@@ -196,6 +196,12 @@ main = do
     , assertEq "handler in field value - functionName"
         (Just "handler")
         (CursorContext.analyzeContext "foo = span { onClick: handler " 0 30).functionName
+    , assertEq "handler in do $ context - position"
+        CursorContext.FunctionArg
+        (CursorContext.analyzeContext "module Test where\nfoo = do\n  pure $ span { onClick: handler " 2 36).position
+    , assertEq "handler in do $ context - functionName"
+        (Just "handler")
+        (CursorContext.analyzeContext "module Test where\nfoo = do\n  pure $ span { onClick: handler " 2 36).functionName
     , assertEq "handler x in field value - argIndex"
         1
         (CursorContext.analyzeContext "foo = span { onClick: handler x " 0 32).argIndex

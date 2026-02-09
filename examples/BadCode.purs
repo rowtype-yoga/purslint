@@ -1,8 +1,10 @@
 module Examples.BadCode where
 
 import Prelude
-import Data.Traversable (sequenceA)
+
 import Data.Array (concat)
+import Data.Traversable (sequenceA)
+import Effect.Aff (delay)
 
 -- UseTraverse: sequenceA (map f x) -> traverse f x
 test1 xs = sequenceA (map pure xs)
