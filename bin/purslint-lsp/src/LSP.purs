@@ -300,7 +300,7 @@ mkInitializeResponse reqId =
             { textDocumentSync: 1 -- Full sync
             , codeActionProvider: true
             , completionProvider:
-                { triggerCharacters: [ "{", ",", "#", " " ]
+                { triggerCharacters: [ "{", ",", "#" ]
                 , resolveProvider: false
                 }
             , signatureHelpProvider:
