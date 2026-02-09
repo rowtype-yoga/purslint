@@ -628,56 +628,43 @@ handleSignatureHelp stateRef msg reqId = do
         Just content -> do
           Ref.modify_ (_ <> [ { reqId, content, line, char } ]) state.sigHelpQueue
           Stdio.logMessage $ "SignatureHelp: queued id=" <> show reqId
+          drainSigHelpQueue stateRef
 
--- | Consumer loop: drains the queue, responds null to stale requests,
--- | only does real work for the latest one.
-sigHelpConsumer :: Ref LSPState -> Aff Unit
-sigHelpConsumer stateRef = do
-  Aff.delay (Milliseconds 5.0)
-  queue <- liftEffect do
-    state <- Ref.read stateRef
-    Ref.read state.sigHelpQueue
-  case Array.length queue of
-    0 -> sigHelpConsumer stateRef
-    _ -> do
-      state <- liftEffect $ Ref.read stateRef
-      -- Take all, clear queue
-      liftEffect $ Ref.write [] state.sigHelpQueue
-      -- Respond null to all but the last
-      let stale = Array.dropEnd 1 queue
-      let latest = Array.last queue
-      liftEffect $ for_ stale \req ->
-        Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-      -- Process the latest
-      case latest of
-        Nothing -> pure unit
-        Just req -> do
-          -- Check if more arrived while we were responding
-          newQueue <- liftEffect $ Ref.read state.sigHelpQueue
-          case Array.length newQueue of
-            0 -> do
-              let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
-              liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
-              sigResult <- try $ collectAllResults providers req.content req.line req.char
-              -- Check again if superseded during async work
-              postQueue <- liftEffect $ Ref.read state.sigHelpQueue
-              case Array.length postQueue of
-                0 -> liftEffect case sigResult of
-                  Left err -> do
-                    Stdio.logMessage $ "SignatureHelp error: " <> show err
-                    Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-                  Right result -> do
-                    Stdio.logMessage $ "SignatureHelp result: " <> case result of
-                      Nothing -> "Nothing"
-                      Just _ -> "Just ..."
-                    Stdio.writeMessage $ mkSignatureHelpResponse req.reqId result
-                _ ->
-                  -- Superseded during work, respond null
-                  liftEffect $ Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-            _ ->
-              -- More arrived, this one is stale
-              liftEffect $ Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-      sigHelpConsumer stateRef
+drainSigHelpQueue :: Ref LSPState -> Effect Unit
+drainSigHelpQueue stateRef = do
+  state <- Ref.read stateRef
+  queue <- Ref.read state.sigHelpQueue
+  when (Array.length queue > 0) do
+    -- Take all, clear queue
+    Ref.write [] state.sigHelpQueue
+    -- Respond null to all but the last
+    let stale = Array.dropEnd 1 queue
+    for_ stale \req ->
+      Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+    -- Process the latest
+    case Array.last queue of
+      Nothing -> pure unit
+      Just req -> launchAff_ do
+        let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
+        liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
+        sigResult <- try $ collectAllResults providers req.content req.line req.char
+        liftEffect do
+          -- Check if superseded during async work
+          postQueue <- Ref.read state.sigHelpQueue
+          case Array.length postQueue of
+            0 -> case sigResult of
+              Left err -> do
+                Stdio.logMessage $ "SignatureHelp error: " <> show err
+                Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+              Right result -> do
+                Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                  Nothing -> "Nothing"
+                  Just _ -> "Just ..."
+                Stdio.writeMessage $ mkSignatureHelpResponse req.reqId result
+            _ -> do
+              -- Superseded, respond null and drain again
+              Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+              drainSigHelpQueue stateRef
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
@@ -896,7 +883,6 @@ main = do
   sigHelpQueueRef <- Ref.new ([] :: Array SigHelpRequest)
   stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpQueue: sigHelpQueueRef }
   launchAff_ $ pollPort portRef
-  launchAff_ $ sigHelpConsumer stateRef
   mainLoop stateRef
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
