@@ -113,7 +113,7 @@ import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
 import Purslint.Plugin.React.SQLite as SQLite
-import Data.Foldable (foldMap)
+import Data.Foldable (foldMap, for_)
 import Data.Traversable (traverse)
 
 allRules :: Array Rule
@@ -210,6 +210,13 @@ getEnabledRules reg config = do
   filterRules (allRules <> pluginRules) config
 
 -- | LSP server state
+type SigHelpRequest =
+  { reqId :: Int
+  , content :: String
+  , line :: Int
+  , char :: Int
+  }
+
 type LSPState =
   { config :: Config
   , documents :: Map String String
@@ -218,8 +225,7 @@ type LSPState =
   , registry :: Registry.PluginRegistry
   , portRef :: Ref (Maybe Int)
   , lintFiber :: Ref (Maybe (Fiber Unit))
-  , sigHelpFiber :: Ref (Maybe (Fiber Unit))
-  , sigHelpGen :: Ref Int
+  , sigHelpQueue :: Ref (Array SigHelpRequest)
   }
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
@@ -617,53 +623,58 @@ handleSignatureHelp stateRef msg reqId = do
         char = fromMaybe 0 $ do
           pos <- getFieldObj "position" params
           getFieldInt "character" pos
-      let
-        triggerKind = fromMaybe 0 $ do
-          ctx <- getFieldObj "context" params
-          getFieldInt "triggerKind" ctx
-      let
-        isRetrigger = fromMaybe "" $ do
-          ctx <- getFieldObj "context" params
-          getField "isRetrigger" ctx
-      let
-        triggerChar = fromMaybe "" $ do
-          ctx <- getFieldObj "context" params
-          getField "triggerCharacter" ctx
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
-        Just content -> do
-          -- Cancel previous and bump generation
-          prevFiber <- Ref.read state.sigHelpFiber
-          case prevFiber of
-            Just fiber -> launchAff_ $ killFiber (error "superseded") fiber
-            Nothing -> pure unit
-          Ref.modify_ (_ + 1) state.sigHelpGen
-          myGen <- Ref.read state.sigHelpGen
-          fiber <- Aff.launchAff do
-            Aff.finally
-              ( liftEffect do
-                  -- If superseded, respond with null so editor isn't stuck
-                  currentGen <- Ref.read state.sigHelpGen
-                  when (currentGen /= myGen) do
-                    Stdio.logMessage $ "SignatureHelp: superseded, sending null for id=" <> show reqId
-                    Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
-              )
-              do
-                let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
-                liftEffect $ Stdio.logMessage $ "SignatureHelp: " <> show (Array.length providers) <> " providers, line=" <> show line <> " char=" <> show char <> " triggerKind=" <> show triggerKind <> " retrigger=" <> isRetrigger <> " triggerChar=" <> show triggerChar
-                sigResult <- try $ collectAllResults providers content line char
-                liftEffect do
-                  currentGen <- Ref.read state.sigHelpGen
-                  when (currentGen == myGen) case sigResult of
-                    Left err -> do
-                      Stdio.logMessage $ "SignatureHelp error: " <> show err
-                      Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
-                    Right result -> do
-                      Stdio.logMessage $ "SignatureHelp result: " <> case result of
-                        Nothing -> "Nothing"
-                        Just _ -> "Just ..."
-                      Stdio.writeMessage $ mkSignatureHelpResponse reqId result
-          Ref.write (Just (void fiber)) state.sigHelpFiber
+        Just content ->
+          Ref.modify_ (_ <> [ { reqId, content, line, char } ]) state.sigHelpQueue
+
+-- | Consumer loop: drains the queue, responds null to stale requests,
+-- | only does real work for the latest one.
+sigHelpConsumer :: Ref LSPState -> Aff Unit
+sigHelpConsumer stateRef = do
+  Aff.delay (Milliseconds 5.0)
+  queue <- liftEffect $ Ref.read =<< map _.sigHelpQueue (Ref.read stateRef)
+  case Array.length queue of
+    0 -> sigHelpConsumer stateRef
+    _ -> do
+      state <- liftEffect $ Ref.read stateRef
+      -- Take all, clear queue
+      liftEffect $ Ref.write [] state.sigHelpQueue
+      -- Respond null to all but the last
+      let stale = Array.dropEnd 1 queue
+      let latest = Array.last queue
+      liftEffect $ for_ stale \req ->
+        Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+      -- Process the latest
+      case latest of
+        Nothing -> pure unit
+        Just req -> do
+          -- Check if more arrived while we were responding
+          newQueue <- liftEffect $ Ref.read state.sigHelpQueue
+          case Array.length newQueue of
+            0 -> do
+              let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
+              liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
+              sigResult <- try $ collectAllResults providers req.content req.line req.char
+              -- Check again if superseded during async work
+              postQueue <- liftEffect $ Ref.read state.sigHelpQueue
+              case Array.length postQueue of
+                0 -> liftEffect case sigResult of
+                  Left err -> do
+                    Stdio.logMessage $ "SignatureHelp error: " <> show err
+                    Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+                  Right result -> do
+                    Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                      Nothing -> "Nothing"
+                      Just _ -> "Just ..."
+                    Stdio.writeMessage $ mkSignatureHelpResponse req.reqId result
+                _ ->
+                  -- Superseded during work, respond null
+                  liftEffect $ Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+            _ ->
+              -- More arrived, this one is stale
+              liftEffect $ Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+      sigHelpConsumer stateRef
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
@@ -879,10 +890,10 @@ main = do
   let getPort = Ref.read portRef
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
-  sigHelpFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
-  sigHelpGenRef <- Ref.new 0
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpFiber: sigHelpFiberRef, sigHelpGen: sigHelpGenRef }
+  sigHelpQueueRef <- Ref.new ([] :: Array SigHelpRequest)
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpQueue: sigHelpQueueRef }
   launchAff_ $ pollPort portRef
+  launchAff_ $ sigHelpConsumer stateRef
   mainLoop stateRef
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
