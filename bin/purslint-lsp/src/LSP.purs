@@ -625,15 +625,18 @@ handleSignatureHelp stateRef msg reqId = do
           getFieldInt "character" pos
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
-        Just content ->
+        Just content -> do
           Ref.modify_ (_ <> [ { reqId, content, line, char } ]) state.sigHelpQueue
+          Stdio.logMessage $ "SignatureHelp: queued id=" <> show reqId
 
 -- | Consumer loop: drains the queue, responds null to stale requests,
 -- | only does real work for the latest one.
 sigHelpConsumer :: Ref LSPState -> Aff Unit
 sigHelpConsumer stateRef = do
   Aff.delay (Milliseconds 5.0)
-  queue <- liftEffect $ Ref.read =<< map _.sigHelpQueue (Ref.read stateRef)
+  queue <- liftEffect do
+    state <- Ref.read stateRef
+    Ref.read state.sigHelpQueue
   case Array.length queue of
     0 -> sigHelpConsumer stateRef
     _ -> do
