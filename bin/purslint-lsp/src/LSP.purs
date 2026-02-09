@@ -108,7 +108,7 @@ import Purslint.Plugin.React.PropIndex as PropIndex
 import Purslint.Plugin.React.Indexer as Indexer
 import Effect.Aff (Aff, Fiber, launchAff_, try, forkAff, killFiber)
 import Effect.Aff as Aff
-import Effect.Exception (error)
+import Effect.Exception (Error, catchException, error)
 import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
@@ -832,16 +832,20 @@ mainLoop stateRef =
     case msgStr of
       Nothing -> Stdio.logMessage "No message, exiting"
       Just str -> do
-        Stdio.logMessage $ "Got message: " <> str
         case Stdio.parseJSON str of
           Nothing -> do
             Stdio.logMessage "Failed to parse message"
             mainLoop stateRef
           Just msg -> do
-            handleMessage stateRef msg
             let method = fromMaybe "" (getField "method" msg)
+            catchException (handleError method) do
+              handleMessage stateRef msg
             if method == "exit" then Stdio.logMessage "purslint-lsp exiting"
             else mainLoop stateRef
+  where
+  handleError :: String -> Error -> Effect Unit
+  handleError method err =
+    Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
 
 main :: Effect Unit
 main = do
