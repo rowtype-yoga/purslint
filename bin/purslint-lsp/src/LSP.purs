@@ -219,6 +219,7 @@ type LSPState =
   , portRef :: Ref (Maybe Int)
   , lintFiber :: Ref (Maybe (Fiber Unit))
   , sigHelpFiber :: Ref (Maybe (Fiber Unit))
+  , sigHelpGen :: Ref Int
   }
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
@@ -631,28 +632,37 @@ handleSignatureHelp stateRef msg reqId = do
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
         Just content -> do
+          -- Cancel previous and bump generation
           prevFiber <- Ref.read state.sigHelpFiber
           case prevFiber of
             Just fiber -> launchAff_ $ killFiber (error "superseded") fiber
             Nothing -> pure unit
+          Ref.modify_ (_ + 1) state.sigHelpGen
+          myGen <- Ref.read state.sigHelpGen
           fiber <- Aff.launchAff do
-            resultRef <- liftEffect $ Ref.new (Nothing :: Maybe SignatureHelp)
             Aff.finally
               ( liftEffect do
-                  result <- Ref.read resultRef
-                  Stdio.writeMessage $ mkSignatureHelpResponse reqId result
+                  -- If superseded, respond with null so editor isn't stuck
+                  currentGen <- Ref.read state.sigHelpGen
+                  when (currentGen /= myGen) do
+                    Stdio.logMessage $ "SignatureHelp: superseded, sending null for id=" <> show reqId
+                    Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
               )
               do
                 let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
                 liftEffect $ Stdio.logMessage $ "SignatureHelp: " <> show (Array.length providers) <> " providers, line=" <> show line <> " char=" <> show char <> " triggerKind=" <> show triggerKind <> " retrigger=" <> isRetrigger <> " triggerChar=" <> show triggerChar
                 sigResult <- try $ collectAllResults providers content line char
-                case sigResult of
-                  Left err -> liftEffect $ Stdio.logMessage $ "SignatureHelp error: " <> show err
-                  Right result -> liftEffect do
-                    Stdio.logMessage $ "SignatureHelp result: " <> case result of
-                      Nothing -> "Nothing"
-                      Just _ -> "Just ..."
-                    Ref.write result resultRef
+                liftEffect do
+                  currentGen <- Ref.read state.sigHelpGen
+                  when (currentGen == myGen) case sigResult of
+                    Left err -> do
+                      Stdio.logMessage $ "SignatureHelp error: " <> show err
+                      Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
+                    Right result -> do
+                      Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                        Nothing -> "Nothing"
+                        Just _ -> "Just ..."
+                      Stdio.writeMessage $ mkSignatureHelpResponse reqId result
           Ref.write (Just (void fiber)) state.sigHelpFiber
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
@@ -870,7 +880,8 @@ main = do
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
   sigHelpFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpFiber: sigHelpFiberRef }
+  sigHelpGenRef <- Ref.new 0
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpFiber: sigHelpFiberRef, sigHelpGen: sigHelpGenRef }
   launchAff_ $ pollPort portRef
   mainLoop stateRef
 
