@@ -577,9 +577,12 @@ handleCompletion stateRef msg reqId = do
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkCompletionResponse reqId []
         Just content -> launchAff_ do
-          let providers = Registry.getCompletionProviders state.config.plugins state.registry
-          completions <- foldMap (\p -> p.provide content line char) providers
-          liftEffect $ Stdio.writeMessage $ mkCompletionResponse reqId completions
+          result <- try do
+            let providers = Registry.getCompletionProviders state.config.plugins state.registry
+            foldMap (\p -> p.provide content line char) providers
+          liftEffect $ Stdio.writeMessage $ mkCompletionResponse reqId case result of
+            Left _ -> []
+            Right completions -> completions
 
 mkCompletionResponse :: Int -> Array { label :: String, kind :: CompletionItemKind, detail :: Maybe String, documentation :: Maybe String, insertText :: Maybe String } -> String
 mkCompletionResponse reqId items =
