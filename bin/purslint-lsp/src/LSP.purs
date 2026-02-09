@@ -113,7 +113,7 @@ import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
 import Purslint.Plugin.React.SQLite as SQLite
-import Data.Foldable (foldMap, for_)
+import Data.Foldable (foldMap)
 import Data.Traversable (traverse)
 
 allRules :: Array Rule
@@ -210,13 +210,6 @@ getEnabledRules reg config = do
   filterRules (allRules <> pluginRules) config
 
 -- | LSP server state
-type SigHelpRequest =
-  { reqId :: Int
-  , content :: String
-  , line :: Int
-  , char :: Int
-  }
-
 type LSPState =
   { config :: Config
   , documents :: Map String String
@@ -225,8 +218,17 @@ type LSPState =
   , registry :: Registry.PluginRegistry
   , portRef :: Ref (Maybe Int)
   , lintFiber :: Ref (Maybe (Fiber Unit))
-  , sigHelpQueue :: Ref (Array SigHelpRequest)
   }
+
+-- | Run an Aff action, guaranteeing the fallback runs on any error
+safeAff :: Effect Unit -> Aff Unit -> Effect Unit
+safeAff fallback action = launchAff_ do
+  result <- try action
+  case result of
+    Left err -> liftEffect do
+      Stdio.logMessage $ "safeAff error: " <> show err
+      fallback
+    Right _ -> pure unit
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
 warningToDiagnostic :: LintWarning -> Foreign
@@ -576,13 +578,10 @@ handleCompletion stateRef msg reqId = do
           getFieldInt "character" pos
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkCompletionResponse reqId []
-        Just content -> launchAff_ do
-          result <- try do
-            let providers = Registry.getCompletionProviders state.config.plugins state.registry
-            foldMap (\p -> p.provide content line char) providers
-          liftEffect $ Stdio.writeMessage $ mkCompletionResponse reqId case result of
-            Left _ -> []
-            Right completions -> completions
+        Just content -> safeAff (Stdio.writeMessage $ mkCompletionResponse reqId []) do
+          let providers = Registry.getCompletionProviders state.config.plugins state.registry
+          completions <- foldMap (\p -> p.provide content line char) providers
+          liftEffect $ Stdio.writeMessage $ mkCompletionResponse reqId completions
 
 mkCompletionResponse :: Int -> Array { label :: String, kind :: CompletionItemKind, detail :: Maybe String, documentation :: Maybe String, insertText :: Maybe String } -> String
 mkCompletionResponse reqId items =
@@ -629,51 +628,15 @@ handleSignatureHelp stateRef msg reqId = do
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
         Just content -> do
-          Ref.modify_ (_ <> [ { reqId, content, line, char } ]) state.sigHelpQueue
-          Stdio.logMessage $ "SignatureHelp: queued id=" <> show reqId
-          drainSigHelpQueue stateRef
-
-drainSigHelpQueue :: Ref LSPState -> Effect Unit
-drainSigHelpQueue stateRef = do
-  state <- Ref.read stateRef
-  queue <- Ref.read state.sigHelpQueue
-  when (Array.length queue > 0) do
-    -- Take all, clear queue
-    Ref.write [] state.sigHelpQueue
-    -- Respond null to all but the last
-    let stale = Array.dropEnd 1 queue
-    for_ stale \req ->
-      Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-    -- Process the latest
-    case Array.last queue of
-      Nothing -> pure unit
-      Just req -> launchAff_ do
-        result <- try do
-          let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
-          liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
-          sigResult <- try $ collectAllResults providers req.content req.line req.char
-          liftEffect do
-            -- Check if superseded during async work
-            postQueue <- Ref.read state.sigHelpQueue
-            case Array.length postQueue of
-              0 -> case sigResult of
-                Left err -> do
-                  Stdio.logMessage $ "SignatureHelp error: " <> show err
-                  Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-                Right r -> do
-                  Stdio.logMessage $ "SignatureHelp result: " <> case r of
-                    Nothing -> "Nothing"
-                    Just _ -> "Just ..."
-                  Stdio.writeMessage $ mkSignatureHelpResponse req.reqId r
-              _ -> do
-                -- Superseded, respond null and drain again
-                Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-                drainSigHelpQueue stateRef
-        case result of
-          Left err -> liftEffect do
-            Stdio.logMessage $ "SignatureHelp: fatal error id=" <> show req.reqId <> ": " <> show err
-            Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-          Right _ -> pure unit
+          Stdio.logMessage $ "SignatureHelp: id=" <> show reqId <> " line=" <> show line <> " char=" <> show char
+          safeAff (Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing) do
+            let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
+            result <- collectAllResults providers content line char
+            liftEffect do
+              Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                Nothing -> "Nothing"
+                Just _ -> "Just ..."
+              Stdio.writeMessage $ mkSignatureHelpResponse reqId result
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
@@ -889,8 +852,7 @@ main = do
   let getPort = Ref.read portRef
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
-  sigHelpQueueRef <- Ref.new ([] :: Array SigHelpRequest)
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, sigHelpQueue: sigHelpQueueRef }
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
   launchAff_ $ pollPort portRef
   mainLoop stateRef
 
