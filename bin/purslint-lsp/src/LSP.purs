@@ -298,7 +298,7 @@ mkInitializeResponse reqId =
                 }
             , signatureHelpProvider:
                 { triggerCharacters: [ " " ]
-                , retriggerCharacters: [ " ", "(", ")" ]
+                , retriggerCharacters: [ " ", "(", ")", "{", "}", ":", "," ]
                 }
             , workspace:
                 { workspaceFolders:
