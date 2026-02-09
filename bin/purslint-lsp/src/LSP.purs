@@ -643,14 +643,9 @@ handleSignatureHelp stateRef msg reqId = do
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
   results <- Array.catMaybes <$> traverse (\p -> p.provide content line char) providers
-  let allSigs = Array.concatMap _.signatures results
-  case Array.length allSigs of
-    0 -> pure Nothing
-    _ -> pure $ Just
-      { signatures: allSigs
-      , activeSignature: 0
-      , activeParameter: 0
-      }
+  case Array.head results of
+    Nothing -> pure Nothing
+    Just first -> pure $ Just first
 
 mkSignatureHelpResponse :: Int -> Maybe SignatureHelp -> String
 mkSignatureHelpResponse reqId Nothing =

@@ -49,6 +49,20 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   client.start();
+
+  // VS Code suppresses signature help when the completion popup is active
+  // (e.g. from the PureScript IDE extension). Work around this by manually
+  // triggering signature help when the user types a space in a PureScript file.
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.document.languageId !== "purescript") return;
+      if (e.contentChanges.length === 0) return;
+      const change = e.contentChanges[0];
+      if (change.text === " ") {
+        vscode.commands.executeCommand("editor.action.triggerParameterHints");
+      }
+    }),
+  );
 }
 
 export function deactivate(): Thenable<void> | undefined {
