@@ -450,13 +450,15 @@ handleMessage stateRef msg = do
     handleSignatureHelp stateRef msg reqId
   else if method == "textDocument/codeAction" then do
     handleCodeAction stateRef msg reqId
+  else if method == "$/cancelRequest" then
+    pure unit
   else if method == "shutdown" then do
     Stdio.logMessage "Shutdown"
     Stdio.writeMessage $ mkResponse reqId
   else if method == "exit" then do
     Stdio.logMessage "Exit"
-  else do
-    Stdio.logMessage $ "Unknown method: " <> method
+  else
+    pure unit
 
 handleDidChangeConfiguration :: Ref LSPState -> Foreign -> Effect Unit
 handleDidChangeConfiguration stateRef msg = do
@@ -838,6 +840,8 @@ mainLoop stateRef =
             mainLoop stateRef
           Just msg -> do
             let method = fromMaybe "" (getField "method" msg)
+            let reqId = fromMaybe 0 (getFieldInt "id" msg)
+            Stdio.logMessage $ ">> " <> method <> (if reqId > 0 then " #" <> show reqId else "")
             catchException (handleError method) do
               handleMessage stateRef msg
             if method == "exit" then Stdio.logMessage "purslint-lsp exiting"
@@ -863,10 +867,14 @@ main = do
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
 pollPort portRef = do
   Aff.delay (10.0 # Seconds # fromDuration)
-  result <- try IDE.readPscIdePort
-  case result of
-    Left _ -> pure unit
-    Right p -> liftEffect do
-      Ref.write (Just p) portRef
-      Stdio.logMessage $ "psc-ide port discovered: " <> show p
-  pollPort portRef
+  existing <- liftEffect $ Ref.read portRef
+  case existing of
+    Just _ -> pollPort portRef
+    Nothing -> do
+      result <- try IDE.readPscIdePort
+      case result of
+        Left _ -> pure unit
+        Right p -> liftEffect do
+          Ref.write (Just p) portRef
+          Stdio.logMessage $ "psc-ide port discovered: " <> show p
+      pollPort portRef
