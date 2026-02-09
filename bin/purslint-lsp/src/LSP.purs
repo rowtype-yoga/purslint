@@ -645,26 +645,32 @@ drainSigHelpQueue stateRef = do
     case Array.last queue of
       Nothing -> pure unit
       Just req -> launchAff_ do
-        let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
-        liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
-        sigResult <- try $ collectAllResults providers req.content req.line req.char
-        liftEffect do
-          -- Check if superseded during async work
-          postQueue <- Ref.read state.sigHelpQueue
-          case Array.length postQueue of
-            0 -> case sigResult of
-              Left err -> do
-                Stdio.logMessage $ "SignatureHelp error: " <> show err
+        result <- try do
+          let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
+          liftEffect $ Stdio.logMessage $ "SignatureHelp: processing id=" <> show req.reqId <> " line=" <> show req.line <> " char=" <> show req.char
+          sigResult <- try $ collectAllResults providers req.content req.line req.char
+          liftEffect do
+            -- Check if superseded during async work
+            postQueue <- Ref.read state.sigHelpQueue
+            case Array.length postQueue of
+              0 -> case sigResult of
+                Left err -> do
+                  Stdio.logMessage $ "SignatureHelp error: " <> show err
+                  Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+                Right r -> do
+                  Stdio.logMessage $ "SignatureHelp result: " <> case r of
+                    Nothing -> "Nothing"
+                    Just _ -> "Just ..."
+                  Stdio.writeMessage $ mkSignatureHelpResponse req.reqId r
+              _ -> do
+                -- Superseded, respond null and drain again
                 Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-              Right result -> do
-                Stdio.logMessage $ "SignatureHelp result: " <> case result of
-                  Nothing -> "Nothing"
-                  Just _ -> "Just ..."
-                Stdio.writeMessage $ mkSignatureHelpResponse req.reqId result
-            _ -> do
-              -- Superseded, respond null and drain again
-              Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
-              drainSigHelpQueue stateRef
+                drainSigHelpQueue stateRef
+        case result of
+          Left err -> liftEffect do
+            Stdio.logMessage $ "SignatureHelp: fatal error id=" <> show req.reqId <> ": " <> show err
+            Stdio.writeMessage $ mkSignatureHelpResponse req.reqId Nothing
+          Right _ -> pure unit
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
