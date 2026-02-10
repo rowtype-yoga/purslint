@@ -43,10 +43,8 @@ function activate(context) {
     if (!config.get("enable", true)) {
         return;
     }
-    // Get server path from config or use default
     let serverPath = config.get("serverPath", "");
     if (!serverPath) {
-        // Default to the purslint project location
         serverPath = "/Users/mark/Developer/purslint/dist/purslint-lsp.js";
     }
     const serverOptions = {
@@ -59,33 +57,41 @@ function activate(context) {
             transport: node_1.TransportKind.stdio,
         },
     };
+    // Cache the last valid signature help result so we can return it instead of
+    // null when the server has no result for the current position. Returning null
+    // kills VS Code's signature help session (and cancels any pending debounced
+    // retriggers), which is the root cause of "works once then stops".
+    let lastSignatureHelp;
+    let lastUri;
     const clientOptions = {
         documentSelector: [{ scheme: "file", language: "purescript" }],
         synchronize: {
             fileEvents: vscode.workspace.createFileSystemWatcher("**/*.purs"),
         },
+        middleware: {
+            provideSignatureHelp: async (document, position, context, token, next) => {
+                const result = await next(document, position, context, token);
+                if (result) {
+                    lastSignatureHelp = result;
+                    lastUri = document.uri.toString();
+                    return result;
+                }
+                // Server returned null. If we're retriggering within the same file,
+                // return the cached result to keep the session alive.
+                if (context.isRetrigger &&
+                    lastUri === document.uri.toString() &&
+                    lastSignatureHelp) {
+                    return lastSignatureHelp;
+                }
+                // New trigger with no result — clear cache and let the session die.
+                lastSignatureHelp = undefined;
+                lastUri = undefined;
+                return undefined;
+            },
+        },
     };
     client = new node_1.LanguageClient("purslint", "Purslint", serverOptions, clientOptions);
     client.start();
-    // VS Code suppresses signature help when the completion popup is active
-    // (e.g. from the PureScript IDE extension). Work around this by manually
-    // triggering signature help after a short delay when the user types a space,
-    // giving the completion popup time to close first.
-    let triggerTimer;
-    context.subscriptions.push(vscode.workspace.onDidChangeTextDocument((e) => {
-        if (e.document.languageId !== "purescript")
-            return;
-        if (e.contentChanges.length === 0)
-            return;
-        const change = e.contentChanges[0];
-        if (change.text === " ") {
-            if (triggerTimer)
-                clearTimeout(triggerTimer);
-            triggerTimer = setTimeout(() => {
-                vscode.commands.executeCommand("editor.action.triggerParameterHints");
-            }, 100);
-        }
-    }));
 }
 function deactivate() {
     if (!client) {
