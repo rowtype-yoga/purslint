@@ -130,8 +130,7 @@ buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
           case nVisible of
             0 -> pure Nothing
             _ -> do
-              -- If all parameters are satisfied, don't show signature help
-              if ctx.argIndex >= nVisible then pure Nothing
+              if ctx.argIndex > nVisible then pure Nothing
               else do
                 let prettyParams = map prettifyRecordParam visibleParams
                 t2a <- liftEffect $ currentTimeMillis
@@ -158,7 +157,7 @@ buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
                 let params = Array.mapWithIndex (paramWithDocs resolvedFields) prettyParams
                 t3 <- liftEffect $ currentTimeMillis
                 let sigLabel = name <> " :: " <> joinArrows prettyParams sig.returnType
-                let activeParam = ctx.argIndex
+                let activeParam = min ctx.argIndex (nVisible - 1)
 
                 -- Try to get cached documentation (fast path)
                 cacheStartTime <- liftEffect $ currentTimeMillis

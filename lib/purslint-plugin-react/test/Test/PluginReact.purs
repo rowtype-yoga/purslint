@@ -182,6 +182,16 @@ main = do
     , assertEq "add 1 2 - argIndex"
         2
         (CursorContext.analyzeContext "foo = add 1 2 " 0 14).argIndex
+    -- All params supplied: context persists
+    , assertEq "map show xs - still FunctionArg"
+        CursorContext.FunctionArg
+        (CursorContext.analyzeContext "foo = map show xs " 0 18).position
+    , assertEq "map show xs - functionName still map"
+        (Just "map")
+        (CursorContext.analyzeContext "foo = map show xs " 0 18).functionName
+    , assertEq "map show xs - argIndex 2"
+        2
+        (CursorContext.analyzeContext "foo = map show xs " 0 18).argIndex
     -- Array literals count as one arg
     , assertEq "f [1, 2] - argIndex"
         1

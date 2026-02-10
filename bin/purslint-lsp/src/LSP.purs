@@ -389,23 +389,23 @@ parseSettings reg settings =
       -- Check if all rules are disabled
       case getFieldBool "enabled" purslintObj of
         Just false ->
-          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [], pluginOptions: Nothing } -- Disable all rules
+          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react" ], pluginOptions: Nothing } -- Disable all rules
         _ ->
           -- Get disabled rules list
           case getFieldArr "disabledRules" purslintObj of
             Just arr ->
-              { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
+              { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react" ], pluginOptions: Nothing }
             Nothing -> defaultConfig
     Nothing ->
       -- Try flat format: purslint.disabledRules
       case getFieldArr "purslint.disabledRules" settings of
         Just arr ->
-          { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [], pluginOptions: Nothing }
+          { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react" ], pluginOptions: Nothing }
         Nothing ->
           -- Try purslint.enabled
           case getFieldBool "purslint.enabled" settings of
             Just false ->
-              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [], pluginOptions: Nothing }
+              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react" ], pluginOptions: Nothing }
             _ -> defaultConfig
 
   where
@@ -860,7 +860,7 @@ main = do
     db <- liftEffect $ PropIndex.mkStore
     reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
     let registry = Registry.mkRegistry [ reactPlugin ]
-    stateRef <- liftEffect $ Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
+    stateRef <- liftEffect $ Ref.new { config: defaultConfig, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
     void $ forkAff $ pollPort portRef
     mainLoop stateRef
 
