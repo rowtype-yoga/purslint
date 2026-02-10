@@ -4,17 +4,18 @@ import Prelude
 import Data.Either (Either(..))
 import Data.Maybe (Maybe)
 import Effect (Effect)
-import Effect.Aff (Aff, makeAff, nonCanceler)
+import Effect.Aff (Aff, makeAff, Canceler(..))
+import Effect.Class (liftEffect)
 import Foreign (Foreign)
 
--- | Subscribe to the next message with a callback
-foreign import subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect Unit
+-- | Subscribe to the next message with a callback, returns cancel token
+foreign import subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect (Effect Unit)
 
 -- | Read a JSON-RPC message from stdin in Aff
 readMessage :: Aff (Maybe String)
 readMessage = makeAff \cb -> do
-  subscribeMessageImpl \msg -> cb (Right msg)
-  pure nonCanceler
+  cancelToken <- subscribeMessageImpl \msg -> cb (Right msg)
+  pure $ Canceler \_ -> liftEffect cancelToken
 
 -- | Write a JSON-RPC message to stdout
 foreign import writeMessage :: String -> Effect Unit

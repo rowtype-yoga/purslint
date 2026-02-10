@@ -57,17 +57,28 @@ process.stdin.on("end", () => {
   }
 });
 
-// subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect Unit
-// Register a callback for the next message (called from makeAff)
+// subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect (Effect Unit)
+// Register a callback for the next message, returns cancellation token
 export const subscribeMessageImpl = (callback) => () => {
   if (messageQueue.length > 0) {
     const msg = messageQueue.shift();
     callback(mkJust(msg))();
-  } else if (isEOF) {
-    callback(mkNothing)();
-  } else {
-    waitingCallback = callback;
+    return () => {}; // Already resolved, nothing to cancel
   }
+  if (isEOF) {
+    callback(mkNothing)();
+    return () => {}; // Already resolved, nothing to cancel
+  }
+
+  // Store the callback for when data arrives
+  waitingCallback = callback;
+
+  // Return cancellation token that clears the waiting callback
+  return () => {
+    if (waitingCallback === callback) {
+      waitingCallback = null;
+    }
+  };
 };
 
 // Write a JSON-RPC message to stdout
