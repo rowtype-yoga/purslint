@@ -51,7 +51,7 @@ functionSignatureHelpProvider db getPort = do
         let
           lookupName = case ctx.position of
             CursorContext.FunctionArg -> ctx.functionName
-            CursorContext.FieldName -> Nothing -- dismiss signature help so completions can trigger
+            CursorContext.FieldName -> ctx.parentContext >>= _.functionName
             CursorContext.FieldValue -> ctx.parentContext >>= _.functionName
             _ -> Nothing
           effectiveCtx = case ctx.position of

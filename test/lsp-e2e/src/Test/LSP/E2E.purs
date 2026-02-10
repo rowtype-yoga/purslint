@@ -218,15 +218,19 @@ main = launchAff_ do
     let label = getSigLabel resp
     assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
-  test st "FieldName dismisses signature help" do
+  test st "FieldName shows parent (map) signature" do
     didChange client (preamble <> "map { ")
     resp <- sigHelp client 2 12 (Just " ") true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
-  test st "FieldName while typing dismisses signature help" do
+  test st "FieldName while typing shows parent (map) signature" do
     didChange client (preamble <> "map { onClick")
     resp <- sigHelp client 2 19 Nothing true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
   test st "FieldValue returns parent (map) signature" do
     didChange client (preamble <> "map { onClick: ")
@@ -263,20 +267,26 @@ main = launchAff_ do
     let label = getSigLabel resp
     assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
-  test st "typing '{' dismisses sig help" do
+  test st "typing '{' shows parent sig" do
     col <- typeText client "map {"
     resp <- sigHelp client 2 col Nothing true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
-  test st "typing '{ ' still no sig help (FieldName)" do
+  test st "typing '{ ' shows parent sig (FieldName)" do
     col <- typeText client "map { "
     resp <- sigHelp client 2 col (Just " ") true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
-  test st "typing '{ o' no sig help while typing field name" do
+  test st "typing '{ o' shows parent sig while typing field name" do
     col <- typeText client "map { o"
     resp <- sigHelp client 2 col Nothing true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
   test st "typing '{ onClick:' transitions to FieldValue" do
     col <- typeText client "map { onClick:"
@@ -299,10 +309,12 @@ main = launchAff_ do
     let label = getSigLabel resp
     assert "label contains show" (maybe false (String.contains (String.Pattern "show")) label)
 
-  test st "typing ', ' after field goes back to FieldName" do
+  test st "typing ', ' after field goes back to FieldName (shows map sig)" do
     col <- typeText client "map { onClick: show, "
     resp <- sigHelp client 2 col (Just " ") true
-    assert "result is null" (isNullResult resp)
+    assert "result not null" (not $ isNullResult resp)
+    let label = getSigLabel resp
+    assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
   test st "typing '} ' closes record, back to map args" do
     col <- typeText client "map { onClick: show } "
