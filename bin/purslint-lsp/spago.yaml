@@ -5,6 +5,9 @@ package:
     - arrays
     - effect
     - either
+    - exceptions
+    - node-process
+    - posix-types
     - foreign
     - foldable-traversable
     - maybe

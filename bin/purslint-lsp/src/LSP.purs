@@ -5,7 +5,7 @@ module Purslint.LSP
 import Prelude
 
 import Data.Array as Array
-import Data.Either (Either(..))
+import Data.Either (Either(..), isRight)
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -108,7 +108,10 @@ import Unsafe.Coerce (unsafeCoerce)
 import Yoga.JSON as JSON
 import Purslint.Plugin.React.PropIndex as PropIndex
 import Purslint.Plugin.React.Indexer as Indexer
+import Data.Posix (Pid(..))
 import Effect.Aff (Aff, Fiber, launchAff_, try, forkAff, killFiber)
+import Effect.Exception as Exception
+import Node.Process as Process
 import Effect.Aff as Aff
 import Effect.Exception (error)
 import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
@@ -424,9 +427,13 @@ handleMessage stateRef msg = do
 
   if method == "initialize" then do
     Stdio.logMessage "Handling initialize"
-    -- Parse initial settings from initializationOptions if present
     case getFieldObj "params" msg of
-      Just params ->
+      Just params -> do
+        -- Monitor parent process
+        case getFieldInt "processId" params of
+          Just pid -> launchAff_ $ monitorParentProcess pid
+          Nothing -> pure unit
+        -- Parse initial settings from initializationOptions if present
         case getFieldObj "initializationOptions" params of
           Just options -> do
             state <- Ref.read stateRef
@@ -822,7 +829,9 @@ mainLoop :: Ref LSPState -> Aff Unit
 mainLoop stateRef = do
   msgStr <- Stdio.readMessage
   case msgStr of
-    Nothing -> liftEffect $ Stdio.logMessage "No message, exiting"
+    Nothing -> liftEffect do
+      Stdio.logMessage "No message, exiting"
+      Process.exit' 0
     Just str -> do
       case Stdio.parseJSON str of
         Nothing -> do
@@ -836,7 +845,9 @@ mainLoop stateRef = do
           case result of
             Left err -> liftEffect $ Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
             Right _ -> pure unit
-          if method == "exit" then liftEffect $ Stdio.logMessage "purslint-lsp exiting"
+          if method == "exit" then liftEffect do
+            Stdio.logMessage "purslint-lsp exiting"
+            Process.exit' 0
           else mainLoop stateRef
 
 main :: Effect Unit
@@ -852,6 +863,15 @@ main = do
     stateRef <- liftEffect $ Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
     void $ forkAff $ pollPort portRef
     mainLoop stateRef
+
+monitorParentProcess :: Int -> Aff Unit
+monitorParentProcess pid = do
+  Aff.delay (5.0 # Seconds # fromDuration)
+  alive <- liftEffect $ isRight <$> Exception.try (Process.killInt (Pid pid) 0)
+  if alive then monitorParentProcess pid
+  else liftEffect do
+    Stdio.logMessage $ "Parent process " <> show pid <> " exited, shutting down"
+    Process.exit' 0
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
 pollPort portRef = do
