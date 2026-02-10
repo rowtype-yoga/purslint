@@ -18,7 +18,7 @@ import LSP.Stdio as Stdio
 import Purslint.Config (Config, defaultConfig, filterRules)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
-import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider)
+import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider, SignatureInformation, ParameterInformation)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
@@ -307,12 +307,12 @@ mkInitializeResponse reqId =
             { textDocumentSync: 1 -- Full sync
             , codeActionProvider: true
             , completionProvider:
-                { triggerCharacters: [ "{", ",", "#" ]
+                { triggerCharacters: [ "{", ",", "#", " " ]
                 , resolveProvider: false
                 }
             , signatureHelpProvider:
                 { triggerCharacters: [ " " ]
-                , retriggerCharacters: [ " ", "(", ")", "{", "}", ":", "," ]
+                , retriggerCharacters: [ "(", ")", "}", ":" ]
                 }
             , workspace:
                 { workspaceFolders:
@@ -629,18 +629,63 @@ handleSignatureHelp stateRef msg reqId = do
         char = fromMaybe 0 $ do
           pos <- getFieldObj "position" params
           getFieldInt "character" pos
+      let
+        triggerKind = fromMaybe 1 $ do
+          ctx <- getFieldObj "context" params
+          getFieldInt "triggerKind" ctx
+        isRetrigger = triggerKind == 3
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
         Just content -> do
-          Stdio.logMessage $ "SignatureHelp: id=" <> show reqId <> " line=" <> show line <> " char=" <> show char
+          Stdio.logMessage $ "SignatureHelp: id=" <> show reqId <> " line=" <> show line <> " char=" <> show char <> " triggerKind=" <> show triggerKind
           safeAff (Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing) do
             let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
             result <- collectAllResults providers content line char
             liftEffect do
-              Stdio.logMessage $ "SignatureHelp result: " <> case result of
+              let
+                effective = case result of
+                  Just _ -> result
+                  Nothing | isRetrigger -> do
+                    let activeSig = getFieldObj "context" params >>= getFieldObj "activeSignatureHelp"
+                    activeSig >>= decodeSignatureHelp
+                  Nothing -> Nothing
+              Stdio.logMessage $ "SignatureHelp result: " <> case effective of
                 Nothing -> "Nothing"
                 Just _ -> "Just ..."
-              Stdio.writeMessage $ mkSignatureHelpResponse reqId result
+              Stdio.writeMessage $ mkSignatureHelpResponse reqId effective
+
+decodeSignatureHelp :: Foreign -> Maybe SignatureHelp
+decodeSignatureHelp obj = do
+  sigs <- getFieldArr "signatures" obj
+  decodedSigs <- traverse decodeSignatureInfo sigs
+  activeSignature <- getFieldInt "activeSignature" obj
+  activeParameter <- getFieldInt "activeParameter" obj
+  pure { signatures: decodedSigs, activeSignature, activeParameter }
+
+decodeSignatureInfo :: Foreign -> Maybe SignatureInformation
+decodeSignatureInfo obj = do
+  label <- getField "label" obj
+  let
+    documentation = do
+      doc <- getFieldObj "documentation" obj
+      kind <- getField "kind" doc
+      value <- getField "value" doc
+      pure { kind, value }
+    parameters = case getFieldArr "parameters" obj of
+      Nothing -> []
+      Just ps -> Array.mapMaybe decodeParameterInfo ps
+  pure { label, documentation, parameters }
+
+decodeParameterInfo :: Foreign -> Maybe ParameterInformation
+decodeParameterInfo obj = do
+  label <- getField "label" obj
+  let
+    documentation = do
+      doc <- getFieldObj "documentation" obj
+      kind <- getField "kind" doc
+      value <- getField "value" doc
+      pure { kind, value }
+  pure { label, documentation }
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
@@ -875,15 +920,14 @@ monitorParentProcess pid = do
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
 pollPort portRef = do
-  Aff.delay (10.0 # Seconds # fromDuration)
-  existing <- liftEffect $ Ref.read portRef
-  case existing of
-    Just _ -> pollPort portRef
-    Nothing -> do
-      result <- try IDE.readPscIdePort
-      case result of
-        Left _ -> pure unit
-        Right p -> liftEffect do
-          Ref.write (Just p) portRef
-          Stdio.logMessage $ "psc-ide port discovered: " <> show p
-      pollPort portRef
+  Aff.delay (1.0 # Seconds # fromDuration)
+  result <- try IDE.readPscIdePort
+  case result of
+    Left _ -> liftEffect $ Ref.write Nothing portRef
+    Right p -> do
+      old <- liftEffect $ Ref.read portRef
+      liftEffect $ Ref.write (Just p) portRef
+      when (old /= Just p) $ liftEffect
+        $ Stdio.logMessage
+        $ "psc-ide port discovered: " <> show p
+  pollPort portRef

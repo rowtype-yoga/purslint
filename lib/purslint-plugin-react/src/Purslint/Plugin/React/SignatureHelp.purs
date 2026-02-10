@@ -9,7 +9,7 @@ module Purslint.Plugin.React.SignatureHelp
 import Prelude
 import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String (Pattern(..))
 import Data.String as String
 import Data.String.CodeUnits as CodeUnits
@@ -51,13 +51,10 @@ functionSignatureHelpProvider db getPort = do
         let
           lookupName = case ctx.position of
             CursorContext.FunctionArg -> ctx.functionName
-            CursorContext.FieldName -> ctx.parentContext >>= _.functionName
+            CursorContext.FieldName -> Nothing
             CursorContext.FieldValue -> ctx.parentContext >>= _.functionName
             _ -> Nothing
           effectiveCtx = case ctx.position of
-            CursorContext.FieldName -> case ctx.parentContext of
-              Just parent -> ctx { functionName = parent.functionName, argIndex = parent.argIndex, position = CursorContext.FunctionArg }
-              Nothing -> ctx
             CursorContext.FieldValue -> case ctx.parentContext of
               Just parent -> ctx { functionName = parent.functionName, argIndex = parent.argIndex, position = CursorContext.FunctionArg }
               Nothing -> ctx
@@ -70,43 +67,83 @@ functionSignatureHelpProvider db getPort = do
               Nothing -> do
                 log "fnSigHelp: no port"
                 pure Nothing
-              Just p -> do
-                tStart <- liftEffect $ currentTimeMillis
-                let imports = Indexer.parseImports content
-                let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
-                t1 <- liftEffect $ currentTimeMillis
-                log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show p <> " | parseImports=" <> show (t1 - tStart) <> "ms"
-
-                result <- try case mModule of
-                  Just modName -> IDE.queryTypeInModule p name modName
-                  Nothing -> IDE.queryType p name
-                t2 <- liftEffect $ currentTimeMillis
-                log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
-
-                case result of
-                  Left err -> do
-                    log $ "fnSigHelp: query error: " <> show err
-                    pure Nothing
-                  Right response -> do
-                    let entries = extractTypeEntries response
-                    log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
-                    buildSignatureHelp db resolvedFieldsCache name mModule effectiveCtx response
+              Just p -> case ctx.position of
+                CursorContext.FieldValue | Just fieldName <- ctx.fieldName -> do
+                  log $ "fnSigHelp: FieldValue for field " <> fieldName <> " of " <> name
+                  fieldTypeSigHelp p content name fieldName
+                _ -> do
+                  primary <- queryAndBuild db resolvedFieldsCache p content name effectiveCtx
+                  case primary of
+                    Just _ -> pure primary
+                    Nothing -> do
+                      let fallbackName = ctx.parentContext >>= _.functionName
+                      case fallbackName of
+                        Just parentName | parentName /= name -> do
+                          log $ "fnSigHelp: falling back to parent " <> parentName
+                          let parentCtx = ctx { functionName = Just parentName, argIndex = fromMaybe 0 (map _.argIndex ctx.parentContext), position = CursorContext.FunctionArg }
+                          queryAndBuild db resolvedFieldsCache p content parentName parentCtx
+                        _ -> pure Nothing
     }
 
 data RemoteData a = NotAsked | Loading | Ready a
 
 type ResolvedFieldsCache = Ref { key :: String, value :: RemoteData (Maybe String) }
 
+queryAndBuild :: PropIndex.PropsStore -> ResolvedFieldsCache -> Int -> String -> String -> CursorContext.ContextResult -> Aff (Maybe SignatureHelp)
+queryAndBuild db resolvedFieldsCache port content name ctx = do
+  tStart <- liftEffect $ currentTimeMillis
+  let imports = Indexer.parseImports content
+  let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
+  t1 <- liftEffect $ currentTimeMillis
+  log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show port <> " | parseImports=" <> show (t1 - tStart) <> "ms"
+  result <- try case mModule of
+    Just modName -> IDE.queryTypeInModule port name modName
+    Nothing -> IDE.queryType port name
+  t2 <- liftEffect $ currentTimeMillis
+  log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
+  case result of
+    Left err -> do
+      log $ "fnSigHelp: query error: " <> show err
+      pure Nothing
+    Right response -> do
+      let entries = extractTypeEntries response
+      log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
+      buildSignatureHelp db resolvedFieldsCache name mModule ctx response
+
+fieldTypeSigHelp :: Int -> String -> String -> String -> Aff (Maybe SignatureHelp)
+fieldTypeSigHelp port content parentName fieldName = do
+  let imports = Indexer.parseImports content
+  let mModule = Array.findMap (\i -> if i.identifier == parentName then Just i.moduleName else Nothing) imports
+  result <- try case mModule of
+    Just modName -> IDE.queryTypeInModule port parentName modName
+    Nothing -> IDE.queryType port parentName
+  case result of
+    Left _ -> pure Nothing
+    Right response -> do
+      let entries = extractTypeEntries response
+      case Array.head entries of
+        Nothing -> pure Nothing
+        Just entry ->
+          case Components.extractPropsFromExpandedType entry.expandedType of
+            Left _ -> pure Nothing
+            Right fields ->
+              case Array.find (\f -> f.name == fieldName) fields of
+                Nothing -> pure Nothing
+                Just field -> do
+                  let label = fieldName <> " :: " <> field.fieldType
+                  pure $ Just
+                    { signatures:
+                        [ { label
+                          , documentation: Nothing
+                          , parameters: []
+                          }
+                        ]
+                    , activeSignature: 0
+                    , activeParameter: 0
+                    }
+
 resolvePort :: Effect (Maybe Int) -> Aff (Maybe Int)
-resolvePort getPort = do
-  existing <- liftEffect getPort
-  case existing of
-    Just p -> pure (Just p)
-    Nothing -> do
-      result <- try IDE.readPscIdePort
-      case result of
-        Left _ -> pure Nothing
-        Right p -> pure (Just p)
+resolvePort getPort = liftEffect getPort
 
 buildSignatureHelp :: PropIndex.PropsStore -> ResolvedFieldsCache -> String -> Maybe String -> CursorContext.ContextResult -> Foreign -> Aff (Maybe SignatureHelp)
 buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do

@@ -27,6 +27,7 @@ instance Show CursorPosition where
 type ContextResult =
   { position :: CursorPosition
   , functionName :: Maybe String
+  , fieldName :: Maybe String
   , argIndex :: Int
   , isPiped :: Boolean
   , parentContext :: Maybe { functionName :: Maybe String, argIndex :: Int }
@@ -54,6 +55,7 @@ type WalkState =
   , argIndex :: Int
   , isPiped :: Boolean
   , lastIdent :: Maybe String
+  , fieldName :: Maybe String
   , identBeforeHash :: Maybe String
   , stack :: Array FnContext
   }
@@ -68,6 +70,7 @@ initState =
   , argIndex: 0
   , isPiped: false
   , lastIdent: Nothing
+  , fieldName: Nothing
   , identBeforeHash: Nothing
   , stack: []
   }
@@ -111,9 +114,9 @@ walkToken t next st = case t of
     let newDepth = max 0 (st.braceDepth - 1)
     walkTokens next (popContext st) { braceDepth = newDepth }
   TokComma | st.braceDepth > 0 ->
-    walkTokens next (st { position = FieldName, functionName = Nothing, argIndex = 0 })
+    walkTokens next (st { position = FieldName, functionName = Nothing, argIndex = 0, fieldName = Nothing })
   TokOperator Nothing ":" | st.braceDepth > 0 ->
-    walkTokens next (st { position = FieldValue })
+    walkTokens next (st { position = FieldValue, fieldName = st.lastIdent })
   TokOperator _ op | st.braceDepth == 0 -> handleOperator op next st
   TokLeftParen ->
     walkTokens next (pushContext st) { parenDepth = st.parenDepth + 1 }
@@ -197,6 +200,7 @@ toResult :: WalkState -> ContextResult
 toResult st =
   { position: st.position
   , functionName: st.functionName
+  , fieldName: st.fieldName
   , argIndex: st.argIndex
   , isPiped: st.isPiped
   , parentContext: map (\s -> { functionName: s.functionName, argIndex: s.argIndex }) (Array.last st.stack)

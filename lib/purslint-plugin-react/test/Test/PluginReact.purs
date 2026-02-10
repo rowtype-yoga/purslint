@@ -285,6 +285,9 @@ main = do
     , assertEq "session: span { onClick:| - FieldValue"
         CursorContext.FieldValue
         (CursorContext.analyzeContext "foo = span { onClick: " 0 22).position
+    , assertEq "session: span { onClick:| - fieldName=onClick"
+        (Just "onClick")
+        (CursorContext.analyzeContext "foo = span { onClick: " 0 22).fieldName
     , assertEq "session: span { onClick:| - parentContext has span"
         (Just "span")
         ((CursorContext.analyzeContext "foo = span { onClick: " 0 22).parentContext >>= _.functionName)
@@ -300,6 +303,9 @@ main = do
     , assertEq "session: span { onClick: handler x,| - FieldName (comma resets)"
         CursorContext.FieldName
         (CursorContext.analyzeContext "foo = span { onClick: handler x, " 0 33).position
+    , assertEq "session: span { onClick: handler x,| - fieldName Nothing"
+        (Nothing :: Maybe String)
+        (CursorContext.analyzeContext "foo = span { onClick: handler x, " 0 33).fieldName
     , assertEq "session: span { onClick: handler x, cls:| - FieldValue"
         CursorContext.FieldValue
         (CursorContext.analyzeContext "foo = span { onClick: handler x, cls: " 0 38).position
