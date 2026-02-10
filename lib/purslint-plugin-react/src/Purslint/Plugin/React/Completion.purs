@@ -18,10 +18,9 @@ import Purslint.Plugin.React.Components as Components
 import Purslint.Plugin.React.CursorContext as CursorContext
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.PropIndex as PropIndex
-import Purslint.Plugin.React.SQLite as SQLite
 import Unsafe.Coerce (unsafeCoerce)
 
-propsCompletionProvider :: SQLite.Database -> Effect (Maybe Int) -> CompletionProvider
+propsCompletionProvider :: PropIndex.PropsStore -> Effect (Maybe Int) -> CompletionProvider
 propsCompletionProvider db getPort =
   { triggerCharacters: [ "{", "," ]
   , provide: \content line char -> do
@@ -31,7 +30,7 @@ propsCompletionProvider db getPort =
           case extractIdentifierBeforeCursor content line char of
             Nothing -> pure []
             Just identifier -> do
-              fields <- PropIndex.lookupProps db identifier
+              fields <- liftEffect $ PropIndex.lookupProps db identifier
               case fields of
                 [] -> onDemandRecordCompletion getPort identifier
                 _ -> pure $ map fieldToCompletion fields

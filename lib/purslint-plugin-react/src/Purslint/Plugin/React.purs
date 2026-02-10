@@ -11,7 +11,7 @@ import Purslint.Plugin.React.Rules.TopLevelComponentOnly as TopLevel
 import Purslint.Plugin.React.Completion as Completion
 import Purslint.Plugin.React.HashCompletion as HashCompletion
 import Purslint.Plugin.React.SignatureHelp as SignatureHelp
-import Purslint.Plugin.React.SQLite as SQLite
+import Purslint.Plugin.React.PropIndex as PropIndex
 
 plugin :: Plugin
 plugin =
@@ -29,7 +29,7 @@ plugin =
       }
   }
 
-pluginWithDb :: SQLite.Database -> Effect (Maybe Int) -> Effect Plugin
+pluginWithDb :: PropIndex.PropsStore -> Effect (Maybe Int) -> Effect Plugin
 pluginWithDb db getPort = do
   fnSigHelp <- SignatureHelp.functionSignatureHelpProvider db getPort
   pure

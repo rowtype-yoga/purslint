@@ -18,10 +18,9 @@ import Foreign (Foreign)
 import Purslint.Plugin.React.Components (extractPropsFromExpandedType)
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.PropIndex as PropIndex
-import Purslint.Plugin.React.SQLite as SQLite
 import Unsafe.Coerce (unsafeCoerce)
 
-indexFileImports :: SQLite.Database -> Int -> String -> Aff Unit
+indexFileImports :: PropIndex.PropsStore -> Int -> String -> Aff Unit
 indexFileImports db port content = do
   let imports = parseImports content
   log $ "Indexing " <> show (Array.length imports) <> " imports on port " <> show port
@@ -45,7 +44,7 @@ indexFileImports db port content = do
 
   -- Batch insert all props at once
   when (Array.length allProps > 0) do
-    PropIndex.insertPropsBatch allProps db
+    liftEffect $ PropIndex.insertPropsBatch allProps db
     log $ "Batch inserted " <> show (Array.length allProps) <> " props"
   where
   log msg = liftEffect $ Console.error $ "[purslint-indexer] " <> msg

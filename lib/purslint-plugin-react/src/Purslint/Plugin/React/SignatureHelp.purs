@@ -29,19 +29,18 @@ import Purslint.Plugin.React.DocParser as DocParser
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.Indexer as Indexer
 import Purslint.Plugin.React.PropIndex as PropIndex
-import Purslint.Plugin.React.SQLite as SQLite
 import Purslint.Plugin.React.TypeParser as TypeParser
 import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import Unsafe.Coerce (unsafeCoerce)
 
-propsSignatureHelpProvider :: SQLite.Database -> SignatureHelpProvider
+propsSignatureHelpProvider :: PropIndex.PropsStore -> SignatureHelpProvider
 propsSignatureHelpProvider _db =
   { triggerCharacters: []
   , provide: \_content _line _char -> pure Nothing
   }
 
-functionSignatureHelpProvider :: SQLite.Database -> Effect (Maybe Int) -> Effect SignatureHelpProvider
+functionSignatureHelpProvider :: PropIndex.PropsStore -> Effect (Maybe Int) -> Effect SignatureHelpProvider
 functionSignatureHelpProvider db getPort = do
   resolvedFieldsCache <- Ref.new { key: "", value: NotAsked }
   pure
@@ -109,7 +108,7 @@ resolvePort getPort = do
         Left _ -> pure Nothing
         Right p -> pure (Just p)
 
-buildSignatureHelp :: SQLite.Database -> ResolvedFieldsCache -> String -> Maybe String -> CursorContext.ContextResult -> Foreign -> Aff (Maybe SignatureHelp)
+buildSignatureHelp :: PropIndex.PropsStore -> ResolvedFieldsCache -> String -> Maybe String -> CursorContext.ContextResult -> Foreign -> Aff (Maybe SignatureHelp)
 buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
   startTime <- liftEffect $ currentTimeMillis
   let entries = extractTypeEntries response
@@ -163,7 +162,7 @@ buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
 
                 -- Try to get cached documentation (fast path)
                 cacheStartTime <- liftEffect $ currentTimeMillis
-                cachedDoc <- PropIndex.lookupFunctionDoc db entry.identifier entry.module
+                cachedDoc <- liftEffect $ PropIndex.lookupFunctionDoc db entry.identifier entry.module
                 cacheEndTime <- liftEffect $ currentTimeMillis
                 let cacheLookupMs = cacheEndTime - cacheStartTime
 
@@ -307,7 +306,7 @@ lastIndexOfChar c str = go (String.length str - 1)
           _ -> go (idx - 1)
 
 -- | Extract documentation from source file and cache it (background task)
-extractAndCacheDocumentation :: SQLite.Database -> TypeEntry -> Aff (Maybe MarkupContent)
+extractAndCacheDocumentation :: PropIndex.PropsStore -> TypeEntry -> Aff (Maybe MarkupContent)
 extractAndCacheDocumentation db entry = do
   let filePath = entry.definedAt.name
   let moduleName = entry.module
@@ -320,7 +319,7 @@ extractAndCacheDocumentation db entry = do
         Just endLine -> do
           doc <- liftEffect $ DocParser.extractDocumentation filePath startLine endLine
           let examplesStr = String.joinWith "\n---\n" doc.examples
-          PropIndex.cacheFunctionDoc entry.identifier moduleName filePath doc.documentation examplesStr db
+          PropIndex.cacheFunctionDoc entry.identifier moduleName filePath doc.documentation examplesStr db # liftEffect
           let formatted = DocParser.formatAsMarkdown doc
           pure if String.null formatted then Nothing else Just { kind: "markdown", value: formatted }
 

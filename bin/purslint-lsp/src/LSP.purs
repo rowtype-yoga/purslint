@@ -114,7 +114,7 @@ import Effect.Exception (error)
 import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
-import Purslint.Plugin.React.SQLite as SQLite
+
 import Data.Foldable (foldMap)
 import Data.Traversable (traverse)
 
@@ -215,7 +215,7 @@ getEnabledRules reg config = do
 type LSPState =
   { config :: Config
   , documents :: Map String String
-  , propsDb :: SQLite.Database
+  , propsDb :: PropIndex.PropsStore
   , pscIdePort :: Maybe Int
   , registry :: Registry.PluginRegistry
   , portRef :: Ref (Maybe Int)
@@ -853,7 +853,7 @@ main = do
   lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
   let getPort = Ref.read portRef
   launchAff_ do
-    db <- PropIndex.initDb ".purslint-cache/props.db"
+    db <- liftEffect $ PropIndex.mkStore
     reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
     let registry = Registry.mkRegistry [ reactPlugin ]
     stateRef <- liftEffect $ Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
