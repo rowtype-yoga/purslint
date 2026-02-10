@@ -29,6 +29,7 @@ type ContextResult =
   , functionName :: Maybe String
   , argIndex :: Int
   , isPiped :: Boolean
+  , parentContext :: Maybe { functionName :: Maybe String, argIndex :: Int }
   }
 
 analyzeContext :: String -> Int -> Int -> ContextResult
@@ -198,6 +199,7 @@ toResult st =
   , functionName: st.functionName
   , argIndex: st.argIndex
   , isPiped: st.isPiped
+  , parentContext: map (\s -> { functionName: s.functionName, argIndex: s.argIndex }) (Array.last st.stack)
   }
 
 truncateAtCursor :: String -> Int -> Int -> String

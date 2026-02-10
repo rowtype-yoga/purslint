@@ -267,12 +267,18 @@ main = do
     , assertEq "session: span {| - FieldName"
         CursorContext.FieldName
         (CursorContext.analyzeContext "foo = span { " 0 13).position
+    , assertEq "session: span {| - parentContext has span"
+        (Just "span")
+        ((CursorContext.analyzeContext "foo = span { " 0 13).parentContext >>= _.functionName)
     , assertEq "session: span { on| - FieldName"
         CursorContext.FieldName
         (CursorContext.analyzeContext "foo = span { on" 0 15).position
     , assertEq "session: span { onClick:| - FieldValue"
         CursorContext.FieldValue
         (CursorContext.analyzeContext "foo = span { onClick: " 0 22).position
+    , assertEq "session: span { onClick:| - parentContext has span"
+        (Just "span")
+        ((CursorContext.analyzeContext "foo = span { onClick: " 0 22).parentContext >>= _.functionName)
     , assertEq "session: span { onClick: handler| - FunctionArg"
         CursorContext.FunctionArg
         (CursorContext.analyzeContext "foo = span { onClick: handler " 0 30).position

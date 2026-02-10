@@ -49,37 +49,49 @@ functionSignatureHelpProvider db getPort = do
     , provide: \content line char -> do
         let ctx = CursorContext.analyzeContext content line char
         log $ "fnSigHelp: position=" <> show ctx.position <> " functionName=" <> show ctx.functionName <> " argIndex=" <> show ctx.argIndex
-        case ctx.functionName of
+        let
+          lookupName = case ctx.position of
+            CursorContext.FunctionArg -> ctx.functionName
+            CursorContext.FieldName -> ctx.parentContext >>= _.functionName
+            CursorContext.FieldValue -> ctx.parentContext >>= _.functionName
+            _ -> Nothing
+          effectiveCtx = case ctx.position of
+            CursorContext.FieldName -> case ctx.parentContext of
+              Just parent -> ctx { functionName = parent.functionName, argIndex = parent.argIndex, position = CursorContext.FunctionArg }
+              Nothing -> ctx
+            CursorContext.FieldValue -> case ctx.parentContext of
+              Just parent -> ctx { functionName = parent.functionName, argIndex = parent.argIndex, position = CursorContext.FunctionArg }
+              Nothing -> ctx
+            _ -> ctx
+        case lookupName of
           Nothing -> pure Nothing
-          Just name -> case ctx.position of
-            CursorContext.FunctionArg -> do
-              port <- resolvePort getPort
-              case port of
-                Nothing -> do
-                  log "fnSigHelp: no port"
-                  pure Nothing
-                Just p -> do
-                  tStart <- liftEffect $ currentTimeMillis
-                  let imports = Indexer.parseImports content
-                  let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
-                  t1 <- liftEffect $ currentTimeMillis
-                  log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show p <> " | parseImports=" <> show (t1 - tStart) <> "ms"
+          Just name -> do
+            port <- resolvePort getPort
+            case port of
+              Nothing -> do
+                log "fnSigHelp: no port"
+                pure Nothing
+              Just p -> do
+                tStart <- liftEffect $ currentTimeMillis
+                let imports = Indexer.parseImports content
+                let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
+                t1 <- liftEffect $ currentTimeMillis
+                log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show p <> " | parseImports=" <> show (t1 - tStart) <> "ms"
 
-                  result <- try case mModule of
-                    Just modName -> IDE.queryTypeInModule p name modName
-                    Nothing -> IDE.queryType p name
-                  t2 <- liftEffect $ currentTimeMillis
-                  log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
+                result <- try case mModule of
+                  Just modName -> IDE.queryTypeInModule p name modName
+                  Nothing -> IDE.queryType p name
+                t2 <- liftEffect $ currentTimeMillis
+                log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
 
-                  case result of
-                    Left err -> do
-                      log $ "fnSigHelp: query error: " <> show err
-                      pure Nothing
-                    Right response -> do
-                      let entries = extractTypeEntries response
-                      log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
-                      buildSignatureHelp db resolvedFieldsCache name mModule ctx response
-            _ -> pure Nothing
+                case result of
+                  Left err -> do
+                    log $ "fnSigHelp: query error: " <> show err
+                    pure Nothing
+                  Right response -> do
+                    let entries = extractTypeEntries response
+                    log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
+                    buildSignatureHelp db resolvedFieldsCache name mModule effectiveCtx response
     }
 
 data RemoteData a = NotAsked | Loading | Ready a

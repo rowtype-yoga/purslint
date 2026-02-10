@@ -203,48 +203,48 @@ describe("LSP Signature Help Caching E2E", () => {
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
-  test("retrigger at FieldName returns cached map signature", async () => {
+  test("FieldName returns parent (map) signature directly", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { ");
-    const resp = await sigHelp(2, 12, true);
+    const resp = await sigHelp(2, 12, false);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
-  test("retrigger at FieldName after typing keeps cache", async () => {
+  test("FieldName while typing keeps parent signature", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { onClick");
-    const resp = await sigHelp(2, 19, true);
+    const resp = await sigHelp(2, 19, false);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
-  test("retrigger at FieldValue keeps cache", async () => {
+  test("FieldValue returns parent (map) signature", async () => {
     didChange(
       "module Test.SigHelp where\nimport Prelude\nfoo = map { onClick: ",
     );
-    const resp = await sigHelp(2, 21, true);
+    const resp = await sigHelp(2, 21, false);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
-  test("FunctionArg in field value replaces cache with show", async () => {
+  test("FunctionArg in field value returns show signature", async () => {
     didChange(
       "module Test.SigHelp where\nimport Prelude\nfoo = map { onClick: show ",
     );
-    const resp = await sigHelp(2, 26, true);
+    const resp = await sigHelp(2, 26, false);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("show");
     expect(resp.result.signatures[0].label).not.toContain("map");
   });
 
-  test("new trigger with unknown function returns null", async () => {
+  test("unknown function returns null", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = unknownFn ");
     const resp = await sigHelp(2, 16, false);
     expect(resp.result).toBeNull();
   });
 
-  test("retrigger after cleared cache returns null", async () => {
+  test("unknown function in record returns null (no parent)", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = unknownFn { ");
-    const resp = await sigHelp(2, 18, true);
+    const resp = await sigHelp(2, 18, false);
     expect(resp.result).toBeNull();
   });
 });
