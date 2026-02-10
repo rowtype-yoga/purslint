@@ -5,7 +5,6 @@ import {
   ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
-import { createSignatureHelpCache } from "./signatureHelpCache";
 
 let client: LanguageClient | undefined;
 
@@ -32,28 +31,10 @@ export function activate(context: vscode.ExtensionContext) {
     },
   };
 
-  const cache = createSignatureHelpCache<vscode.SignatureHelp>();
-
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: "file", language: "purescript" }],
     synchronize: {
       fileEvents: vscode.workspace.createFileSystemWatcher("**/*.purs"),
-    },
-    middleware: {
-      provideSignatureHelp: async (
-        document,
-        position,
-        context,
-        token,
-        next,
-      ) => {
-        const result = await next(document, position, context, token);
-        return cache.process(
-          result ?? null,
-          context.isRetrigger,
-          document.uri.toString(),
-        );
-      },
     },
   };
 

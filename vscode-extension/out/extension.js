@@ -37,7 +37,6 @@ exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
-const signatureHelpCache_1 = require("./signatureHelpCache");
 let client;
 function activate(context) {
     const config = vscode.workspace.getConfiguration("purslint");
@@ -58,17 +57,10 @@ function activate(context) {
             transport: node_1.TransportKind.stdio,
         },
     };
-    const cache = (0, signatureHelpCache_1.createSignatureHelpCache)();
     const clientOptions = {
         documentSelector: [{ scheme: "file", language: "purescript" }],
         synchronize: {
             fileEvents: vscode.workspace.createFileSystemWatcher("**/*.purs"),
-        },
-        middleware: {
-            provideSignatureHelp: async (document, position, context, token, next) => {
-                const result = await next(document, position, context, token);
-                return cache.process(result ?? null, context.isRetrigger, document.uri.toString());
-            },
         },
     };
     client = new node_1.LanguageClient("purslint", "Purslint", serverOptions, clientOptions);
