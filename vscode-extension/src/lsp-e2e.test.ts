@@ -203,18 +203,16 @@ describe("LSP Signature Help Caching E2E", () => {
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
-  test("FieldName returns parent (map) signature directly", async () => {
+  test("FieldName dismisses signature help (so completions can trigger)", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { ");
     const resp = await sigHelp(2, 12, false);
-    expect(resp.result).not.toBeNull();
-    expect(resp.result.signatures[0].label).toContain("map");
+    expect(resp.result).toBeNull();
   });
 
-  test("FieldName while typing keeps parent signature", async () => {
+  test("FieldName while typing dismisses signature help", async () => {
     didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { onClick");
     const resp = await sigHelp(2, 19, false);
-    expect(resp.result).not.toBeNull();
-    expect(resp.result.signatures[0].label).toContain("map");
+    expect(resp.result).toBeNull();
   });
 
   test("FieldValue returns parent (map) signature", async () => {
