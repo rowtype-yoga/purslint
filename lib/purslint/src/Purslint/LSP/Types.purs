@@ -56,13 +56,3 @@ type ParameterInformation =
   { label :: String
   , documentation :: Maybe MarkupContent
   }
-
-type SignatureHelpCache a = Maybe { uri :: String, result :: a }
-
-resolveSignatureHelp :: forall a. Maybe a -> Boolean -> String -> SignatureHelpCache a -> Maybe a
-resolveSignatureHelp result isRetrigger uri cached = case result of
-  Just _ -> result
-  Nothing | isRetrigger -> case cached of
-    Just c | c.uri == uri -> Just c.result
-    _ -> Nothing
-  Nothing -> Nothing

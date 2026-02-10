@@ -10,7 +10,6 @@ import Purslint.Plugin.React.CursorContext as CursorContext
 import Purslint.Plugin.React.SignatureHelp as SignatureHelp
 import Purslint.Plugin.React.Components as Components
 import Purslint.Plugin.React.TypeParser as TypeParser
-import Purslint.LSP.Types as LSPTypes
 
 type TestResult = { passed :: Boolean, name :: String, message :: String }
 
@@ -56,7 +55,7 @@ main = do
   let
     results = cursorContextTests
       <> signatureHelpTests
-      <> signatureHelpCacheTests
+
       <> componentsTests
       <> typeParserTests
 
@@ -325,33 +324,6 @@ main = do
     , assertEq "extractIdentifier with spaces"
         (Just "div")
         (SignatureHelp.extractIdentifier "  div { style: ")
-    ]
-
-  signatureHelpCacheTests :: Array TestResult
-  signatureHelpCacheTests = do
-    let resolve = LSPTypes.resolveSignatureHelp
-    let uri = "file:///test.purs"
-    let spanSig = "span :: Record props -> JSX"
-    let handlerSig = "handler :: Event -> Effect Unit"
-    let cached s = Just { uri, result: s }
-    [ assertEq "cache: returns server result when present"
-        (Just spanSig)
-        (resolve (Just spanSig) false uri Nothing)
-    , assertEq "cache: returns cached on retrigger with null"
-        (Just spanSig)
-        (resolve Nothing true uri (cached spanSig))
-    , assertEq "cache: returns Nothing on new trigger with null"
-        (Nothing :: Maybe String)
-        (resolve Nothing false uri (cached spanSig))
-    , assertEq "cache: no cache for different uri"
-        (Nothing :: Maybe String)
-        (resolve Nothing true "file:///other.purs" (cached spanSig))
-    , assertEq "cache: updates when server returns new result"
-        (Just handlerSig)
-        (resolve (Just handlerSig) true uri (cached spanSig))
-    , assertEq "cache: no cache returns Nothing on retrigger"
-        (Nothing :: Maybe String)
-        (resolve Nothing true uri Nothing)
     ]
 
   componentsTests :: Array TestResult

@@ -8,7 +8,7 @@ import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Map (Map)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing)
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Newtype (unwrap)
 import Effect (Effect)
 import Effect.Ref (Ref)
@@ -18,7 +18,7 @@ import LSP.Stdio as Stdio
 import Purslint.Config (Config, defaultConfig, filterRules)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
-import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider, resolveSignatureHelp)
+import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
@@ -220,7 +220,6 @@ type LSPState =
   , registry :: Registry.PluginRegistry
   , portRef :: Ref (Maybe Int)
   , lintFiber :: Ref (Maybe (Fiber Unit))
-  , lastSignatureHelp :: Maybe { uri :: String, result :: SignatureHelp }
   }
 
 -- | Run an Aff action, guaranteeing the fallback runs on any error
@@ -630,27 +629,18 @@ handleSignatureHelp stateRef msg reqId = do
         char = fromMaybe 0 $ do
           pos <- getFieldObj "position" params
           getFieldInt "character" pos
-      let
-        isRetrigger = fromMaybe false $ do
-          ctx <- getFieldObj "context" params
-          getFieldBool "isRetrigger" ctx
       case Map.lookup uri state.documents of
         Nothing -> Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing
         Just content -> do
-          Stdio.logMessage $ "SignatureHelp: id=" <> show reqId <> " line=" <> show line <> " char=" <> show char <> " isRetrigger=" <> show isRetrigger
+          Stdio.logMessage $ "SignatureHelp: id=" <> show reqId <> " line=" <> show line <> " char=" <> show char
           safeAff (Stdio.writeMessage $ mkSignatureHelpResponse reqId Nothing) do
             let providers = Registry.getSignatureHelpProviders state.config.plugins state.registry
             result <- collectAllResults providers content line char
             liftEffect do
-              let effective = resolveSignatureHelp result isRetrigger uri state.lastSignatureHelp
-              Ref.modify_ (_ { lastSignatureHelp = (\r -> { uri, result: r }) <$> effective }) stateRef
-              let usedCache = isNothing result && isJust effective
-              Stdio.logMessage $ "SignatureHelp result: "
-                <> case effective of
-                  Nothing -> "Nothing"
-                  Just _ -> "Just ..."
-                <> (if usedCache then " (cached)" else "")
-              Stdio.writeMessage $ mkSignatureHelpResponse reqId effective
+              Stdio.logMessage $ "SignatureHelp result: " <> case result of
+                Nothing -> "Nothing"
+                Just _ -> "Just ..."
+              Stdio.writeMessage $ mkSignatureHelpResponse reqId result
 
 collectAllResults :: Array SignatureHelpProvider -> String -> Int -> Int -> Aff (Maybe SignatureHelp)
 collectAllResults providers content line char = do
@@ -867,7 +857,7 @@ main = do
   let getPort = Ref.read portRef
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef, lastSignatureHelp: Nothing }
+  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
   launchAff_ $ pollPort portRef
   mainLoop stateRef
 
