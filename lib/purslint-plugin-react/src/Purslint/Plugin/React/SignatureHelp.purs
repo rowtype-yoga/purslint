@@ -49,38 +49,38 @@ functionSignatureHelpProvider db getPort = do
     , provide: \content line char -> do
         let ctx = CursorContext.analyzeContext content line char
         log $ "fnSigHelp: position=" <> show ctx.position <> " functionName=" <> show ctx.functionName <> " argIndex=" <> show ctx.argIndex
-        case ctx.position of
-          CursorContext.FunctionArg ->
-            case ctx.functionName of
-              Nothing -> pure Nothing
-              Just name -> do
-                port <- resolvePort getPort
-                case port of
-                  Nothing -> do
-                    log "fnSigHelp: no port"
-                    pure Nothing
-                  Just p -> do
-                    tStart <- liftEffect $ currentTimeMillis
-                    let imports = Indexer.parseImports content
-                    let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
-                    t1 <- liftEffect $ currentTimeMillis
-                    log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show p <> " | parseImports=" <> show (t1 - tStart) <> "ms"
+        case ctx.functionName of
+          Nothing -> pure Nothing
+          Just name -> case ctx.position of
+            CursorContext.Other -> pure Nothing
+            CursorContext.AfterHash -> pure Nothing
+            _ -> do
+              port <- resolvePort getPort
+              case port of
+                Nothing -> do
+                  log "fnSigHelp: no port"
+                  pure Nothing
+                Just p -> do
+                  tStart <- liftEffect $ currentTimeMillis
+                  let imports = Indexer.parseImports content
+                  let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
+                  t1 <- liftEffect $ currentTimeMillis
+                  log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show p <> " | parseImports=" <> show (t1 - tStart) <> "ms"
 
-                    result <- try case mModule of
-                      Just modName -> IDE.queryTypeInModule p name modName
-                      Nothing -> IDE.queryType p name
-                    t2 <- liftEffect $ currentTimeMillis
-                    log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
+                  result <- try case mModule of
+                    Just modName -> IDE.queryTypeInModule p name modName
+                    Nothing -> IDE.queryType p name
+                  t2 <- liftEffect $ currentTimeMillis
+                  log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
 
-                    case result of
-                      Left err -> do
-                        log $ "fnSigHelp: query error: " <> show err
-                        pure Nothing
-                      Right response -> do
-                        let entries = extractTypeEntries response
-                        log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
-                        buildSignatureHelp db resolvedFieldsCache name mModule ctx response
-          _ -> pure Nothing
+                  case result of
+                    Left err -> do
+                      log $ "fnSigHelp: query error: " <> show err
+                      pure Nothing
+                    Right response -> do
+                      let entries = extractTypeEntries response
+                      log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
+                      buildSignatureHelp db resolvedFieldsCache name mModule ctx response
     }
 
 data RemoteData a = NotAsked | Loading | Ready a
