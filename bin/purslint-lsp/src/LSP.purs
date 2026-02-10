@@ -849,14 +849,14 @@ mainLoop stateRef = do
 main :: Effect Unit
 main = do
   Stdio.logMessage "purslint-lsp starting..."
-  db <- PropIndex.initDb ".purslint-cache/props.db"
   portRef <- Ref.new (Nothing :: Maybe Int)
   lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
   let getPort = Ref.read portRef
-  reactPlugin <- ReactPlugin.pluginWithDb db getPort
-  let registry = Registry.mkRegistry [ reactPlugin ]
-  stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
   launchAff_ do
+    db <- PropIndex.initDb ".purslint-cache/props.db"
+    reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
+    let registry = Registry.mkRegistry [ reactPlugin ]
+    stateRef <- liftEffect $ Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
     void $ forkAff $ pollPort portRef
     mainLoop stateRef
 

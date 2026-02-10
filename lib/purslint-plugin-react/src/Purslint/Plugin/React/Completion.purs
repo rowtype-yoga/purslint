@@ -9,9 +9,8 @@ import Data.Maybe (Maybe(..))
 import Data.String (Pattern(..))
 import Data.String as String
 import Data.String.CodeUnits as CodeUnits
-import Data.Time.Duration (Milliseconds(..))
 import Effect (Effect)
-import Effect.Aff (Aff, delay, try)
+import Effect.Aff (Aff, try)
 import Effect.Class (liftEffect)
 import Foreign (Foreign)
 import Purslint.LSP.Types (CompletionItem, CompletionItemKind(..), CompletionProvider)
@@ -32,9 +31,7 @@ propsCompletionProvider db getPort =
           case extractIdentifierBeforeCursor content line char of
             Nothing -> pure []
             Just identifier -> do
-              -- Yield to event loop before doing synchronous SQLite work
-              delay (Milliseconds 0.0)
-              fields <- liftEffect $ PropIndex.lookupProps db identifier
+              fields <- PropIndex.lookupProps db identifier
               case fields of
                 [] -> onDemandRecordCompletion getPort identifier
                 _ -> pure $ map fieldToCompletion fields

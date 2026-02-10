@@ -10,7 +10,7 @@ import Data.Either (Either(..))
 import Data.Maybe (Maybe(..))
 import Data.String (Pattern(..))
 import Data.String as String
-import Data.Traversable (for_)
+import Data.Traversable (for, for_)
 import Effect.Aff (Aff, try)
 import Effect.Class (liftEffect)
 import Effect.Console as Console
@@ -25,18 +25,28 @@ indexFileImports :: SQLite.Database -> Int -> String -> Aff Unit
 indexFileImports db port content = do
   let imports = parseImports content
   log $ "Indexing " <> show (Array.length imports) <> " imports on port " <> show port
-  for_ imports \imp -> do
+
+  -- Collect all props to insert in a batch
+  allProps <- Array.concat <$> for imports \imp -> do
     result <- try $ IDE.queryTypeInModule port imp.identifier imp.moduleName
     case result of
-      Left err ->
+      Left err -> do
         log $ "Failed to query " <> imp.identifier <> " in " <> imp.moduleName <> ": " <> show err
+        pure []
       Right response -> do
         let entries = extractComponentEntries response
         when (Array.length entries > 0) do
           log $ imp.identifier <> ": " <> show (Array.length entries) <> " entries, " <> show (Array.length (Array.concatMap _.fields entries)) <> " fields"
-        liftEffect $ for_ entries \entry ->
-          for_ entry.fields \field ->
-            PropIndex.insertProp entry.identifier entry.moduleName field.name field.fieldType db
+        pure $ Array.concatMap
+          ( \entry ->
+              map (\field -> { identifier: entry.identifier, moduleName: entry.moduleName, fieldName: field.name, fieldType: field.fieldType }) entry.fields
+          )
+          entries
+
+  -- Batch insert all props at once
+  when (Array.length allProps > 0) do
+    PropIndex.insertPropsBatch allProps db
+    log $ "Batch inserted " <> show (Array.length allProps) <> " props"
   where
   log msg = liftEffect $ Console.error $ "[purslint-indexer] " <> msg
 

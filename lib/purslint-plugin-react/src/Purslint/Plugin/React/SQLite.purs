@@ -2,41 +2,42 @@ module Purslint.Plugin.React.SQLite where
 
 import Prelude
 
+import Control.Promise (Promise, toAffE)
 import Data.Maybe (Maybe)
 import Data.Nullable (Nullable)
 import Data.Nullable as Nullable
 import Effect (Effect)
-import Effect.Uncurried (EffectFn1, EffectFn2, runEffectFn1, runEffectFn2)
+import Effect.Aff (Aff)
 import Foreign (Foreign)
 
 foreign import data Database :: Type
 foreign import data Statement :: Type
 
-foreign import openImpl :: EffectFn1 String Database
-foreign import closeImpl :: EffectFn1 Database Unit
-foreign import execImpl :: EffectFn2 String Database Unit
-foreign import prepareImpl :: EffectFn2 String Database Statement
-foreign import stmtRunImpl :: EffectFn2 (Array Foreign) Statement Unit
-foreign import stmtGetImpl :: EffectFn2 (Array Foreign) Statement (Nullable Foreign)
-foreign import stmtAllImpl :: EffectFn2 (Array Foreign) Statement (Array Foreign)
+foreign import openImpl :: String -> Effect (Promise Database)
+foreign import closeImpl :: Database -> Effect (Promise Unit)
+foreign import execImpl :: String -> Database -> Effect (Promise Unit)
+foreign import prepareImpl :: String -> Database -> Effect (Promise Statement)
+foreign import stmtRunImpl :: Array Foreign -> Statement -> Effect (Promise Unit)
+foreign import stmtGetImpl :: Array Foreign -> Statement -> Effect (Promise (Nullable Foreign))
+foreign import stmtAllImpl :: Array Foreign -> Statement -> Effect (Promise (Array Foreign))
 
-open :: String -> Effect Database
-open = runEffectFn1 openImpl
+open :: String -> Aff Database
+open path = toAffE (openImpl path)
 
-close :: Database -> Effect Unit
-close = runEffectFn1 closeImpl
+close :: Database -> Aff Unit
+close db = toAffE (closeImpl db)
 
-exec :: String -> Database -> Effect Unit
-exec sql db = runEffectFn2 execImpl sql db
+exec :: String -> Database -> Aff Unit
+exec sql db = toAffE (execImpl sql db)
 
-prepare :: String -> Database -> Effect Statement
-prepare sql db = runEffectFn2 prepareImpl sql db
+prepare :: String -> Database -> Aff Statement
+prepare sql db = toAffE (prepareImpl sql db)
 
-stmtRun :: Array Foreign -> Statement -> Effect Unit
-stmtRun params stmt = runEffectFn2 stmtRunImpl params stmt
+stmtRun :: Array Foreign -> Statement -> Aff Unit
+stmtRun params stmt = toAffE (stmtRunImpl params stmt)
 
-stmtGet :: Array Foreign -> Statement -> Effect (Maybe Foreign)
-stmtGet params stmt = runEffectFn2 stmtGetImpl params stmt <#> Nullable.toMaybe
+stmtGet :: Array Foreign -> Statement -> Aff (Maybe Foreign)
+stmtGet params stmt = toAffE (stmtGetImpl params stmt) <#> Nullable.toMaybe
 
-stmtAll :: Array Foreign -> Statement -> Effect (Array Foreign)
-stmtAll params stmt = runEffectFn2 stmtAllImpl params stmt
+stmtAll :: Array Foreign -> Statement -> Aff (Array Foreign)
+stmtAll params stmt = toAffE (stmtAllImpl params stmt)

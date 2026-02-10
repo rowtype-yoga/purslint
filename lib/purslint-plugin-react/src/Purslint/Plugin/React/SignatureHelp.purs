@@ -163,7 +163,7 @@ buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
 
                 -- Try to get cached documentation (fast path)
                 cacheStartTime <- liftEffect $ currentTimeMillis
-                cachedDoc <- liftEffect $ PropIndex.lookupFunctionDoc db entry.identifier entry.module
+                cachedDoc <- PropIndex.lookupFunctionDoc db entry.identifier entry.module
                 cacheEndTime <- liftEffect $ currentTimeMillis
                 let cacheLookupMs = cacheEndTime - cacheStartTime
 
@@ -320,7 +320,7 @@ extractAndCacheDocumentation db entry = do
         Just endLine -> do
           doc <- liftEffect $ DocParser.extractDocumentation filePath startLine endLine
           let examplesStr = String.joinWith "\n---\n" doc.examples
-          liftEffect $ PropIndex.cacheFunctionDoc entry.identifier moduleName filePath doc.documentation examplesStr db
+          PropIndex.cacheFunctionDoc entry.identifier moduleName filePath doc.documentation examplesStr db
           let formatted = DocParser.formatAsMarkdown doc
           pure if String.null formatted then Nothing else Just { kind: "markdown", value: formatted }
 
