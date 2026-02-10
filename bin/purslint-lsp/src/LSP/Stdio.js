@@ -40,7 +40,8 @@ process.stdin.on("data", (chunk) => {
     if (waitingCallback) {
       const cb = waitingCallback;
       waitingCallback = null;
-      cb(msg)();
+      // Always use setImmediate to avoid synchronous callback execution
+      setImmediate(() => cb(msg)());
     } else {
       messageQueue.push(msg);
     }
@@ -51,7 +52,8 @@ process.stdin.on("end", () => {
   if (waitingCallback) {
     const cb = waitingCallback;
     waitingCallback = null;
-    cb(null)();
+    // Always use setImmediate for consistency
+    setImmediate(() => cb(null)());
   }
 });
 
