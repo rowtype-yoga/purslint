@@ -40,9 +40,10 @@ process.stdin.on("data", (chunk) => {
   while ((msg = tryParseMessage()) !== null) {
     if (waitingCallback) {
       const cb = waitingCallback;
+      const captured = msg;
       waitingCallback = null;
       // Yield to event loop to prevent blocking inside data handler
-      setImmediate(() => cb(mkJust(msg))());
+      setImmediate(() => cb(mkJust(captured))());
     } else {
       messageQueue.push(msg);
     }
