@@ -52,9 +52,7 @@ functionSignatureHelpProvider db getPort = do
         case ctx.functionName of
           Nothing -> pure Nothing
           Just name -> case ctx.position of
-            CursorContext.Other -> pure Nothing
-            CursorContext.AfterHash -> pure Nothing
-            _ -> do
+            CursorContext.FunctionArg -> do
               port <- resolvePort getPort
               case port of
                 Nothing -> do
@@ -81,6 +79,7 @@ functionSignatureHelpProvider db getPort = do
                       let entries = extractTypeEntries response
                       log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
                       buildSignatureHelp db resolvedFieldsCache name mModule ctx response
+            _ -> pure Nothing
     }
 
 data RemoteData a = NotAsked | Loading | Ready a
