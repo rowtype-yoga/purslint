@@ -110,7 +110,7 @@ import Purslint.Plugin.React.PropIndex as PropIndex
 import Purslint.Plugin.React.Indexer as Indexer
 import Effect.Aff (Aff, Fiber, launchAff_, try, forkAff, killFiber)
 import Effect.Aff as Aff
-import Effect.Exception (Error, catchException, error)
+import Effect.Exception (error)
 import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
@@ -824,29 +824,27 @@ mkDisableRuleAction ruleId diagnostic =
         }
     }
 
--- | Main loop - event driven via async stdin reading
-mainLoop :: Ref LSPState -> Effect Unit
-mainLoop stateRef =
-  Stdio.readMessageAsync \msgStr ->
-    case msgStr of
-      Nothing -> Stdio.logMessage "No message, exiting"
-      Just str -> do
-        case Stdio.parseJSON str of
-          Nothing -> do
-            Stdio.logMessage "Failed to parse message"
-            mainLoop stateRef
-          Just msg -> do
-            let method = fromMaybe "" (getField "method" msg)
-            let reqId = fromMaybe 0 (getFieldInt "id" msg)
-            Stdio.logMessage $ ">> " <> method <> (if reqId > 0 then " #" <> show reqId else "")
-            catchException (handleError method) do
-              handleMessage stateRef msg
-            if method == "exit" then Stdio.logMessage "purslint-lsp exiting"
-            else mainLoop stateRef
-  where
-  handleError :: String -> Error -> Effect Unit
-  handleError method err =
-    Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
+-- | Main loop - event driven via Aff stdin reading
+mainLoop :: Ref LSPState -> Aff Unit
+mainLoop stateRef = do
+  msgStr <- Stdio.readMessage
+  case msgStr of
+    Nothing -> liftEffect $ Stdio.logMessage "No message, exiting"
+    Just str -> do
+      case Stdio.parseJSON str of
+        Nothing -> do
+          liftEffect $ Stdio.logMessage "Failed to parse message"
+          mainLoop stateRef
+        Just msg -> do
+          let method = fromMaybe "" (getField "method" msg)
+          let reqId = fromMaybe 0 (getFieldInt "id" msg)
+          liftEffect $ Stdio.logMessage $ ">> " <> method <> (if reqId > 0 then " #" <> show reqId else "")
+          result <- try $ liftEffect $ handleMessage stateRef msg
+          case result of
+            Left err -> liftEffect $ Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
+            Right _ -> pure unit
+          if method == "exit" then liftEffect $ Stdio.logMessage "purslint-lsp exiting"
+          else mainLoop stateRef
 
 main :: Effect Unit
 main = do
@@ -858,8 +856,9 @@ main = do
   reactPlugin <- ReactPlugin.pluginWithDb db getPort
   let registry = Registry.mkRegistry [ reactPlugin ]
   stateRef <- Ref.new { config: defaultConfig { plugins = [ "yoga-react" ] }, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
-  launchAff_ $ pollPort portRef
-  mainLoop stateRef
+  launchAff_ do
+    void $ forkAff $ pollPort portRef
+    mainLoop stateRef
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
 pollPort portRef = do

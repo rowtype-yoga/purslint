@@ -8,7 +8,8 @@ const mkNothing = { tag: 0 };
 // Buffer for reading LSP messages (bytes, not strings)
 let buffer = Buffer.alloc(0);
 let messageQueue = [];
-let waitingCallback = null;
+let waitingResolve = null;
+let isEOF = false;
 
 // Try to parse a complete LSP message from buffer
 function tryParseMessage() {
@@ -37,11 +38,10 @@ process.stdin.on("data", (chunk) => {
   ]);
   let msg;
   while ((msg = tryParseMessage()) !== null) {
-    if (waitingCallback) {
-      const cb = waitingCallback;
-      waitingCallback = null;
-      // Always use setImmediate to avoid synchronous callback execution
-      setImmediate(() => cb(msg)());
+    if (waitingResolve) {
+      const resolve = waitingResolve;
+      waitingResolve = null;
+      resolve(mkJust(msg));
     } else {
       messageQueue.push(msg);
     }
@@ -49,27 +49,27 @@ process.stdin.on("data", (chunk) => {
 });
 
 process.stdin.on("end", () => {
-  if (waitingCallback) {
-    const cb = waitingCallback;
-    waitingCallback = null;
-    // Always use setImmediate for consistency
-    setImmediate(() => cb(null)());
+  isEOF = true;
+  if (waitingResolve) {
+    const resolve = waitingResolve;
+    waitingResolve = null;
+    resolve(mkNothing);
   }
 });
 
-// readMessageAsync :: (Maybe String -> Effect Unit) -> Effect Unit
-// Calls the callback with the next message (or Nothing on EOF)
-export const readMessageAsync = (callback) => () => {
+// readMessageImpl :: Effect (Maybe String)
+// Returns a Promise that resolves to the next message (or Nothing on EOF)
+export const readMessageImpl = () => {
   if (messageQueue.length > 0) {
     const msg = messageQueue.shift();
-    // Use setImmediate to not starve the event loop
-    setImmediate(() => callback(mkJust(msg))());
-  } else {
-    waitingCallback = (msg) => {
-      if (msg === null) return callback(mkNothing);
-      return callback(mkJust(msg));
-    };
+    return Promise.resolve(mkJust(msg));
   }
+  if (isEOF) {
+    return Promise.resolve(mkNothing);
+  }
+  return new Promise((resolve) => {
+    waitingResolve = resolve;
+  });
 };
 
 // Write a JSON-RPC message to stdout

@@ -3,11 +3,16 @@ module LSP.Stdio where
 import Prelude
 import Data.Maybe (Maybe)
 import Effect (Effect)
+import Effect.Aff (Aff)
+import Effect.Aff.Compat (EffectFnAff, fromEffectFnAff)
 import Foreign (Foreign)
 
--- | Read a JSON-RPC message from stdin asynchronously
--- | Calls the callback with Just message or Nothing on EOF
-foreign import readMessageAsync :: (Maybe String -> Effect Unit) -> Effect Unit
+-- | Read a JSON-RPC message from stdin (returns Nothing on EOF)
+foreign import readMessageImpl :: EffectFnAff (Maybe String)
+
+-- | Read a JSON-RPC message from stdin in Aff
+readMessage :: Aff (Maybe String)
+readMessage = fromEffectFnAff readMessageImpl
 
 -- | Write a JSON-RPC message to stdout
 foreign import writeMessage :: String -> Effect Unit
