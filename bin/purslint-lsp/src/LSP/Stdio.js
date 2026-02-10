@@ -8,7 +8,7 @@ const mkNothing = { tag: 0 };
 // Buffer for reading LSP messages (bytes, not strings)
 let buffer = Buffer.alloc(0);
 let messageQueue = [];
-let waitingResolve = null;
+let waitingCallback = null;
 let isEOF = false;
 
 // Try to parse a complete LSP message from buffer
@@ -38,9 +38,9 @@ process.stdin.on("data", (chunk) => {
   ]);
   let msg;
   while ((msg = tryParseMessage()) !== null) {
-    if (waitingResolve) {
-      const resolve = waitingResolve;
-      waitingResolve = null;
+    if (waitingCallback) {
+      const resolve = waitingCallback;
+      waitingCallback = null;
       resolve(mkJust(msg));
     } else {
       messageQueue.push(msg);
@@ -50,15 +50,15 @@ process.stdin.on("data", (chunk) => {
 
 process.stdin.on("end", () => {
   isEOF = true;
-  if (waitingResolve) {
-    const resolve = waitingResolve;
-    waitingResolve = null;
+  if (waitingCallback) {
+    const resolve = waitingCallback;
+    waitingCallback = null;
     resolve(mkNothing);
   }
 });
 
-// readMessageImpl :: Effect (Maybe String)
-// Returns a Promise that resolves to the next message (or Nothing on EOF)
+// readMessageImpl :: Effect (Promise (Maybe String))
+// Returns a Promise that resolves with the next message (or Nothing on EOF)
 export const readMessageImpl = () => {
   if (messageQueue.length > 0) {
     const msg = messageQueue.shift();
@@ -68,7 +68,7 @@ export const readMessageImpl = () => {
     return Promise.resolve(mkNothing);
   }
   return new Promise((resolve) => {
-    waitingResolve = resolve;
+    waitingCallback = (msg) => resolve(msg);
   });
 };
 

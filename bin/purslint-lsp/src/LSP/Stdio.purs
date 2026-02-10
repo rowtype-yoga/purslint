@@ -4,15 +4,15 @@ import Prelude
 import Data.Maybe (Maybe)
 import Effect (Effect)
 import Effect.Aff (Aff)
-import Effect.Aff.Compat (EffectFnAff, fromEffectFnAff)
+import Control.Promise (Promise, toAffE)
 import Foreign (Foreign)
 
--- | Read a JSON-RPC message from stdin (returns Nothing on EOF)
-foreign import readMessageImpl :: EffectFnAff (Maybe String)
+-- | Read a JSON-RPC message from stdin (returns a Promise)
+foreign import readMessageImpl :: Effect (Promise (Maybe String))
 
 -- | Read a JSON-RPC message from stdin in Aff
 readMessage :: Aff (Maybe String)
-readMessage = fromEffectFnAff readMessageImpl
+readMessage = toAffE readMessageImpl
 
 -- | Write a JSON-RPC message to stdout
 foreign import writeMessage :: String -> Effect Unit
