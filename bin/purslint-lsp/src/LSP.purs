@@ -546,21 +546,14 @@ handleDidClose stateRef msg = do
 triggerIndexing :: Ref LSPState -> String -> Effect Unit
 triggerIndexing stateRef text = launchAff_ do
   state <- liftEffect $ Ref.read stateRef
-  result <- try do
-    port <- case state.pscIdePort of
-      Just p -> pure p
-      Nothing -> do
-        p <- IDE.readPscIdePort
-        liftEffect do
-          Ref.modify_ (_ { pscIdePort = Just p }) stateRef
-          Ref.write (Just p) state.portRef
-        pure p
-    Indexer.indexFileImports state.propsDb port text
-  case result of
-    Left err -> liftEffect do
-      Ref.modify_ (_ { pscIdePort = Nothing }) stateRef
-      Stdio.logMessage $ "Indexing failed: " <> show err
-    Right _ -> pure unit
+  mPort <- liftEffect $ Ref.read state.portRef
+  case mPort of
+    Nothing -> liftEffect $ Stdio.logMessage "Indexing skipped: no psc-ide port yet"
+    Just port -> do
+      result <- try $ Indexer.indexFileImports state.propsDb port text
+      case result of
+        Left err -> liftEffect $ Stdio.logMessage $ "Indexing failed: " <> show err
+        Right _ -> pure unit
 
 handleCompletion :: Ref LSPState -> Foreign -> Int -> Effect Unit
 handleCompletion stateRef msg reqId = do
