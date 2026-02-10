@@ -39,9 +39,9 @@ process.stdin.on("data", (chunk) => {
   let msg;
   while ((msg = tryParseMessage()) !== null) {
     if (waitingCallback) {
-      const resolve = waitingCallback;
+      const cb = waitingCallback;
       waitingCallback = null;
-      resolve(mkJust(msg));
+      cb(mkJust(msg))();
     } else {
       messageQueue.push(msg);
     }
@@ -51,25 +51,23 @@ process.stdin.on("data", (chunk) => {
 process.stdin.on("end", () => {
   isEOF = true;
   if (waitingCallback) {
-    const resolve = waitingCallback;
+    const cb = waitingCallback;
     waitingCallback = null;
-    resolve(mkNothing);
+    cb(mkNothing)();
   }
 });
 
-// readMessageImpl :: Effect (Promise (Maybe String))
-// Returns a Promise that resolves with the next message (or Nothing on EOF)
-export const readMessageImpl = () => {
+// subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect Unit
+// Register a callback for the next message (called from makeAff)
+export const subscribeMessageImpl = (callback) => () => {
   if (messageQueue.length > 0) {
     const msg = messageQueue.shift();
-    return Promise.resolve(mkJust(msg));
+    callback(mkJust(msg))();
+  } else if (isEOF) {
+    callback(mkNothing)();
+  } else {
+    waitingCallback = callback;
   }
-  if (isEOF) {
-    return Promise.resolve(mkNothing);
-  }
-  return new Promise((resolve) => {
-    waitingCallback = (msg) => resolve(msg);
-  });
 };
 
 // Write a JSON-RPC message to stdout

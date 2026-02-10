@@ -1,18 +1,20 @@
 module LSP.Stdio where
 
 import Prelude
+import Data.Either (Either(..))
 import Data.Maybe (Maybe)
 import Effect (Effect)
-import Effect.Aff (Aff)
-import Control.Promise (Promise, toAffE)
+import Effect.Aff (Aff, makeAff, nonCanceler)
 import Foreign (Foreign)
 
--- | Read a JSON-RPC message from stdin (returns a Promise)
-foreign import readMessageImpl :: Effect (Promise (Maybe String))
+-- | Subscribe to the next message with a callback
+foreign import subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect Unit
 
 -- | Read a JSON-RPC message from stdin in Aff
 readMessage :: Aff (Maybe String)
-readMessage = toAffE readMessageImpl
+readMessage = makeAff \cb -> do
+  subscribeMessageImpl \msg -> cb (Right msg)
+  pure nonCanceler
 
 -- | Write a JSON-RPC message to stdout
 foreign import writeMessage :: String -> Effect Unit
