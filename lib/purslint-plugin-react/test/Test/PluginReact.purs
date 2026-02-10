@@ -254,6 +254,38 @@ main = do
     , assertEq "span { x: 1 } ys - outer restored"
         (Just "span")
         (CursorContext.analyzeContext "foo = span { x: 1 } ys " 0 23).functionName
+    -- Signature help session: typing progression through span { onClick: handler }
+    -- Each step represents the cursor position as the user types
+    , assertEq "session: span | - FunctionArg"
+        CursorContext.FunctionArg
+        (CursorContext.analyzeContext "foo = span " 0 11).position
+    , assertEq "session: span | - functionName=span"
+        (Just "span")
+        (CursorContext.analyzeContext "foo = span " 0 11).functionName
+    , assertEq "session: span {| - FieldName"
+        CursorContext.FieldName
+        (CursorContext.analyzeContext "foo = span { " 0 13).position
+    , assertEq "session: span { on| - FieldName"
+        CursorContext.FieldName
+        (CursorContext.analyzeContext "foo = span { on" 0 15).position
+    , assertEq "session: span { onClick:| - FieldValue"
+        CursorContext.FieldValue
+        (CursorContext.analyzeContext "foo = span { onClick: " 0 22).position
+    , assertEq "session: span { onClick: handler| - FunctionArg"
+        CursorContext.FunctionArg
+        (CursorContext.analyzeContext "foo = span { onClick: handler " 0 30).position
+    , assertEq "session: span { onClick: handler| - functionName=handler"
+        (Just "handler")
+        (CursorContext.analyzeContext "foo = span { onClick: handler " 0 30).functionName
+    , assertEq "session: span { onClick: handler x| - argIndex 1"
+        1
+        (CursorContext.analyzeContext "foo = span { onClick: handler x " 0 32).argIndex
+    , assertEq "session: span { onClick: handler x,| - FieldName (comma resets)"
+        CursorContext.FieldName
+        (CursorContext.analyzeContext "foo = span { onClick: handler x, " 0 33).position
+    , assertEq "session: span { onClick: handler x, cls:| - FieldValue"
+        CursorContext.FieldValue
+        (CursorContext.analyzeContext "foo = span { onClick: handler x, cls: " 0 38).position
     ]
 
   signatureHelpTests :: Array TestResult

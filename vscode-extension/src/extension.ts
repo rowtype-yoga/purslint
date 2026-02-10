@@ -5,6 +5,7 @@ import {
   ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
+import { createSignatureHelpCache } from "./signatureHelpCache";
 
 let client: LanguageClient | undefined;
 
@@ -31,12 +32,7 @@ export function activate(context: vscode.ExtensionContext) {
     },
   };
 
-  // Cache the last valid signature help result so we can return it instead of
-  // null when the server has no result for the current position. Returning null
-  // kills VS Code's signature help session (and cancels any pending debounced
-  // retriggers), which is the root cause of "works once then stops".
-  let lastSignatureHelp: vscode.SignatureHelp | undefined;
-  let lastUri: string | undefined;
+  const cache = createSignatureHelpCache<vscode.SignatureHelp>();
 
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: "file", language: "purescript" }],
@@ -52,27 +48,11 @@ export function activate(context: vscode.ExtensionContext) {
         next,
       ) => {
         const result = await next(document, position, context, token);
-
-        if (result) {
-          lastSignatureHelp = result;
-          lastUri = document.uri.toString();
-          return result;
-        }
-
-        // Server returned null. If we're retriggering within the same file,
-        // return the cached result to keep the session alive.
-        if (
-          context.isRetrigger &&
-          lastUri === document.uri.toString() &&
-          lastSignatureHelp
-        ) {
-          return lastSignatureHelp;
-        }
-
-        // New trigger with no result — clear cache and let the session die.
-        lastSignatureHelp = undefined;
-        lastUri = undefined;
-        return undefined;
+        return cache.process(
+          result ?? null,
+          context.isRetrigger,
+          document.uri.toString(),
+        );
       },
     },
   };

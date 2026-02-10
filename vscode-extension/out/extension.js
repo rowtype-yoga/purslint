@@ -37,6 +37,7 @@ exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
+const signatureHelpCache_1 = require("./signatureHelpCache");
 let client;
 function activate(context) {
     const config = vscode.workspace.getConfiguration("purslint");
@@ -57,12 +58,7 @@ function activate(context) {
             transport: node_1.TransportKind.stdio,
         },
     };
-    // Cache the last valid signature help result so we can return it instead of
-    // null when the server has no result for the current position. Returning null
-    // kills VS Code's signature help session (and cancels any pending debounced
-    // retriggers), which is the root cause of "works once then stops".
-    let lastSignatureHelp;
-    let lastUri;
+    const cache = (0, signatureHelpCache_1.createSignatureHelpCache)();
     const clientOptions = {
         documentSelector: [{ scheme: "file", language: "purescript" }],
         synchronize: {
@@ -71,22 +67,7 @@ function activate(context) {
         middleware: {
             provideSignatureHelp: async (document, position, context, token, next) => {
                 const result = await next(document, position, context, token);
-                if (result) {
-                    lastSignatureHelp = result;
-                    lastUri = document.uri.toString();
-                    return result;
-                }
-                // Server returned null. If we're retriggering within the same file,
-                // return the cached result to keep the session alive.
-                if (context.isRetrigger &&
-                    lastUri === document.uri.toString() &&
-                    lastSignatureHelp) {
-                    return lastSignatureHelp;
-                }
-                // New trigger with no result — clear cache and let the session die.
-                lastSignatureHelp = undefined;
-                lastUri = undefined;
-                return undefined;
+                return cache.process(result ?? null, context.isRetrigger, document.uri.toString());
             },
         },
     };
