@@ -41,7 +41,8 @@ process.stdin.on("data", (chunk) => {
     if (waitingCallback) {
       const cb = waitingCallback;
       waitingCallback = null;
-      cb(mkJust(msg))();
+      // Yield to event loop to prevent blocking inside data handler
+      setImmediate(() => cb(mkJust(msg))());
     } else {
       messageQueue.push(msg);
     }
@@ -62,12 +63,17 @@ process.stdin.on("end", () => {
 export const subscribeMessageImpl = (callback) => () => {
   if (messageQueue.length > 0) {
     const msg = messageQueue.shift();
-    callback(mkJust(msg))();
-    return () => {}; // Already resolved, nothing to cancel
+    // Yield to event loop to prevent synchronous recursion in mainLoop
+    const timer = setImmediate(() => callback(mkJust(msg))());
+    return () => {
+      clearImmediate(timer);
+    };
   }
   if (isEOF) {
-    callback(mkNothing)();
-    return () => {}; // Already resolved, nothing to cancel
+    const timer = setImmediate(() => callback(mkNothing)());
+    return () => {
+      clearImmediate(timer);
+    };
   }
 
   // Store the callback for when data arrives
