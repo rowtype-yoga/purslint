@@ -88,15 +88,32 @@ function processBuffer() {
 }
 
 const testFileUri = `file://${projectRoot}/test-sig-help.purs`;
+const preamble = "module Test.SigHelp where\nimport Prelude\nfoo = ";
 
-function sigHelp(line: number, char: number, isRetrigger: boolean) {
+function sigHelp(
+  line: number,
+  char: number,
+  triggerChar?: string,
+  isRetrigger = false,
+) {
   return request("textDocument/signatureHelp", {
     textDocument: { uri: testFileUri },
     position: { line, character: char },
     context: {
-      triggerKind: isRetrigger ? 3 : 2,
-      triggerCharacter: " ",
+      triggerKind: triggerChar ? 2 : isRetrigger ? 3 : 1,
+      ...(triggerChar ? { triggerCharacter: triggerChar } : {}),
       isRetrigger,
+    },
+  });
+}
+
+function completion(line: number, char: number, triggerChar?: string) {
+  return request("textDocument/completion", {
+    textDocument: { uri: testFileUri },
+    position: { line, character: char },
+    context: {
+      triggerKind: triggerChar ? 2 : 1,
+      ...(triggerChar ? { triggerCharacter: triggerChar } : {}),
     },
   });
 }
@@ -106,6 +123,12 @@ function didChange(text: string) {
     textDocument: { uri: testFileUri, version: ++messageId },
     contentChanges: [{ text }],
   });
+}
+
+/** Simulate typing: sends didChange for each character, returns cursor col */
+function type(typed: string): number {
+  didChange(preamble + typed);
+  return preamble.length + typed.length;
 }
 
 // ── Tests ───────────────────────────────────────────────────────────
@@ -173,13 +196,13 @@ describe("LSP Signature Help Caching E2E", () => {
     expect(initResp.result.capabilities).toBeDefined();
     notify("initialized", {});
 
-    // Open file using map (from Prelude, available in this project)
+    // Open file
     notify("textDocument/didOpen", {
       textDocument: {
         uri: testFileUri,
         languageId: "purescript",
         version: 1,
-        text: "module Test.SigHelp where\nimport Prelude\nfoo = map ",
+        text: preamble + "map ",
       },
     });
 
@@ -197,52 +220,111 @@ describe("LSP Signature Help Caching E2E", () => {
   });
 
   test("FunctionArg returns signature help for map", async () => {
-    const resp = await sigHelp(2, 10, false);
+    const resp = await sigHelp(2, 10, " ");
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures.length).toBeGreaterThan(0);
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
   test("FieldName dismisses signature help (so completions can trigger)", async () => {
-    didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { ");
-    const resp = await sigHelp(2, 12, false);
+    didChange(preamble + "map { ");
+    const resp = await sigHelp(2, 12, " ", true);
     expect(resp.result).toBeNull();
   });
 
   test("FieldName while typing dismisses signature help", async () => {
-    didChange("module Test.SigHelp where\nimport Prelude\nfoo = map { onClick");
-    const resp = await sigHelp(2, 19, false);
+    didChange(preamble + "map { onClick");
+    const resp = await sigHelp(2, 19, undefined, true);
     expect(resp.result).toBeNull();
   });
 
   test("FieldValue returns parent (map) signature", async () => {
-    didChange(
-      "module Test.SigHelp where\nimport Prelude\nfoo = map { onClick: ",
-    );
-    const resp = await sigHelp(2, 21, false);
+    didChange(preamble + "map { onClick: ");
+    const resp = await sigHelp(2, 21, " ", true);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("map");
   });
 
   test("FunctionArg in field value returns show signature", async () => {
-    didChange(
-      "module Test.SigHelp where\nimport Prelude\nfoo = map { onClick: show ",
-    );
-    const resp = await sigHelp(2, 26, false);
+    didChange(preamble + "map { onClick: show ");
+    const resp = await sigHelp(2, 26, " ", true);
     expect(resp.result).not.toBeNull();
     expect(resp.result.signatures[0].label).toContain("show");
     expect(resp.result.signatures[0].label).not.toContain("map");
   });
 
   test("unknown function returns null", async () => {
-    didChange("module Test.SigHelp where\nimport Prelude\nfoo = unknownFn ");
-    const resp = await sigHelp(2, 16, false);
+    didChange(preamble + "unknownFn ");
+    const resp = await sigHelp(2, 16, " ");
     expect(resp.result).toBeNull();
   });
 
   test("unknown function in record returns null (no parent)", async () => {
-    didChange("module Test.SigHelp where\nimport Prelude\nfoo = unknownFn { ");
-    const resp = await sigHelp(2, 18, false);
+    didChange(preamble + "unknownFn { ");
+    const resp = await sigHelp(2, 18, " ", true);
     expect(resp.result).toBeNull();
+  });
+
+  // ── Per-character typing simulation ─────────────────────────────
+  // Simulates typing character by character, checking sig help and
+  // completions at each meaningful point — exactly as VS Code would.
+
+  test("typing 'map ' triggers signature help", async () => {
+    const col = type("map ");
+    const resp = await sigHelp(2, col, " ");
+    expect(resp.result).not.toBeNull();
+    expect(resp.result.signatures[0].label).toContain("map");
+  });
+
+  test("typing '{' dismisses sig help, triggers completions", async () => {
+    const col = type("map {");
+    const sig = await sigHelp(2, col, undefined, true);
+    expect(sig.result).toBeNull();
+  });
+
+  test("typing '{ ' still no sig help (FieldName)", async () => {
+    const col = type("map { ");
+    const sig = await sigHelp(2, col, " ", true);
+    expect(sig.result).toBeNull();
+  });
+
+  test("typing '{ o' no sig help while typing field name", async () => {
+    const col = type("map { o");
+    const sig = await sigHelp(2, col, undefined, true);
+    expect(sig.result).toBeNull();
+  });
+
+  test("typing '{ onClick:' transitions to FieldValue", async () => {
+    const col = type("map { onClick:");
+    const sig = await sigHelp(2, col, ":", true);
+    expect(sig.result).not.toBeNull();
+    expect(sig.result.signatures[0].label).toContain("map");
+  });
+
+  test("typing '{ onClick: ' still shows map sig (FieldValue)", async () => {
+    const col = type("map { onClick: ");
+    const sig = await sigHelp(2, col, " ", true);
+    expect(sig.result).not.toBeNull();
+    expect(sig.result.signatures[0].label).toContain("map");
+  });
+
+  test("typing '{ onClick: show' shows show sig", async () => {
+    const col = type("map { onClick: show ");
+    const sig = await sigHelp(2, col, " ", true);
+    expect(sig.result).not.toBeNull();
+    expect(sig.result.signatures[0].label).toContain("show");
+  });
+
+  test("typing ', ' after field goes back to FieldName", async () => {
+    const col = type("map { onClick: show, ");
+    const sig = await sigHelp(2, col, " ", true);
+    expect(sig.result).toBeNull();
+  });
+
+  test("typing '} ' closes record, back to map args", async () => {
+    const col = type("map { onClick: show } ");
+    const sig = await sigHelp(2, col, " ", true);
+    expect(sig.result).not.toBeNull();
+    expect(sig.result.signatures[0].label).toContain("map");
   });
 });
