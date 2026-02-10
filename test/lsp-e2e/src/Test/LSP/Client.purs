@@ -20,7 +20,7 @@ import Effect.Console as Console
 import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import Foreign (Foreign)
-import Node.Encoding (Encoding(..))
+import Node.Encoding (Encoding(..), byteLength)
 import Node.EventEmitter (on)
 import Node.Library.Execa (execa)
 import Node.Stream (dataHStr)
@@ -41,7 +41,7 @@ startLSP lspPath = do
   resolvers <- liftEffect $ Ref.new []
   let
     writeMsg msg = do
-      let header = "Content-Length: " <> show (byteLength msg) <> "\r\n\r\n"
+      let header = "Content-Length: " <> show (byteLength msg UTF8) <> "\r\n\r\n"
       case spawned.stdin of
         Nothing -> Console.error "LSP stdin not available"
         Just s -> void $ Stream.writeString s.stream UTF8 (header <> msg)
@@ -113,7 +113,6 @@ foreign import hasKeyImpl :: String -> Foreign -> Boolean
 foreign import getKeyImpl :: String -> Foreign -> Foreign
 foreign import appendBuffer :: String -> Effect Unit
 foreign import tryParseBufferImpl :: Effect (Nullable String)
-foreign import byteLength :: String -> Int
 
 tryParseBuffer :: Effect (Maybe String)
 tryParseBuffer = toMaybe <$> tryParseBufferImpl

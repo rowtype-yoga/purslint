@@ -3,7 +3,6 @@ export const jsonStringify = (obj) => JSON.stringify(obj);
 export const hasKeyImpl = (key) => (obj) =>
   key in obj && obj[key] !== undefined;
 export const getKeyImpl = (key) => (obj) => obj[key];
-export const byteLength = (str) => Buffer.byteLength(str, "utf-8");
 
 // Buffer-based message parsing (Content-Length uses byte count, not char count)
 let rawBuffer = Buffer.alloc(0);
