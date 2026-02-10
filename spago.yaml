@@ -4,6 +4,48 @@ workspace:
   extraPackages:
     yoga-json:
       path: ../purescript-yoga-json
+    node-execa:
+      git: https://github.com/JordanMartinez/purescript-node-execa.git
+      ref: v5.0.0
+      dependencies:
+        - aff
+        - arrays
+        - control
+        - effect
+        - either
+        - exceptions
+        - foldable-traversable
+        - foreign
+        - foreign-object
+        - functions
+        - integers
+        - js-timers
+        - maybe
+        - node-buffer
+        - node-child-process
+        - node-event-emitter
+        - node-fs
+        - node-human-signals
+        - node-os
+        - node-path
+        - node-process
+        - node-streams
+        - nullable
+        - numbers
+        - ordered-collections
+        - parallel
+        - parsing
+        - partial
+        - posix-types
+        - prelude
+        - record
+        - refs
+        - safe-coerce
+        - strings
+        - tailrec
+        - tuples
+        - unsafe-coerce
+        - unsafe-reference
 
 package:
   name: purslint-tests

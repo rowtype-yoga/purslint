@@ -1,0 +1,25 @@
+package:
+  name: test-lsp-e2e
+  dependencies:
+    - aff
+    - arrays
+    - console
+    - effect
+    - either
+    - exceptions
+    - foreign
+    - integers
+    - maybe
+    - nullable
+    - node-buffer
+    - node-execa
+    - node-event-emitter
+    - node-fs
+    - node-streams
+    - prelude
+    - refs
+    - strings
+    - unsafe-coerce
+  test:
+    main: Test.LSP.E2E
+    dependencies: []
