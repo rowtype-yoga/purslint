@@ -89,7 +89,7 @@ useDollarRule = mkRule (RuleId "UseDollar") run
         { ruleId: RuleId "UseDollar"
         , message: WarningMessage "Use $ instead of parentheses"
         , range: rangeOf outer
-        , severity: Hint
+        , severity: Refactor
         , suggestion: Just $ Suggestion
             { replacement: ReplacementText replacement
             , description: SuggestionDescription "Replace parentheses with $"
