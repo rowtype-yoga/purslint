@@ -16,7 +16,7 @@ import Effect.Ref as Ref
 import Foreign (Foreign)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync as FS
-import Test.LSP.Client (LSPClient, startLSP, stopLSP, request, notify)
+import Test.LSP.Client (LSPClient, startLSP, stopLSP, request, notify, waitForNotification)
 import Test.LSP.TCP (queryTcp)
 import Node.Library.Execa (execa)
 import Unsafe.Coerce (unsafeCoerce)
@@ -323,9 +323,90 @@ main = launchAff_ do
     let label = getSigLabel resp
     assert "label contains map" (maybe false (String.contains (String.Pattern "map")) label)
 
+  -- Diagnostics tests
+  log "\nDiagnostics:"
+
+  test st "didOpen produces diagnostics for map identity" do
+    notify client "textDocument/didOpen" $ unsafeCoerce
+      { textDocument:
+          { uri: "file:///test/Diag.purs"
+          , languageId: "purescript"
+          , version: 1
+          , text: "module Diag where\nimport Prelude\nx = map identity [1, 2, 3]\n"
+          }
+      }
+    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    case mParams of
+      Nothing -> throwErr "No diagnostics received"
+      Just params -> do
+        let diags = getFieldArr "diagnostics" params
+        assert "has diagnostics" (maybe false (\d -> Array.length d > 0) diags)
+
+  test st "codeAction returns fix for diagnostic" do
+    resp <- request client "textDocument/codeAction" $ unsafeCoerce
+      { textDocument: { uri: "file:///test/Diag.purs" }
+      , range: { start: { line: 2, character: 0 }, end: { line: 2, character: 30 } }
+      , context: { diagnostics: [] }
+      }
+    let result = getResult resp
+    assert "has code actions" (maybe false (\r -> not $ isNull r) result)
+
+  test st "multiple issues produce multiple diagnostics" do
+    notify client "textDocument/didOpen" $ unsafeCoerce
+      { textDocument:
+          { uri: "file:///test/Multi.purs"
+          , languageId: "purescript"
+          , version: 1
+          , text: "module Multi where\nimport Prelude\na = map identity [1]\nb = if true then true else false\n"
+          }
+      }
+    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    case mParams of
+      Nothing -> throwErr "No diagnostics received"
+      Just params -> do
+        let diags = getFieldArr "diagnostics" params
+        assert "has multiple diagnostics" (maybe false (\d -> Array.length d > 1) diags)
+
+  test st "clean document produces no diagnostics" do
+    notify client "textDocument/didOpen" $ unsafeCoerce
+      { textDocument:
+          { uri: "file:///test/Clean.purs"
+          , languageId: "purescript"
+          , version: 1
+          , text: "module Clean where\nimport Prelude\nx :: Int\nx = 42\n"
+          }
+      }
+    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    case mParams of
+      Nothing -> throwErr "No diagnostics received"
+      Just params -> do
+        let diags = getFieldArr "diagnostics" params
+        assert "no diagnostics" (maybe true (\d -> Array.length d == 0) diags)
+
+  test st "didChange updates diagnostics" do
+    notify client "textDocument/didChange" $ unsafeCoerce
+      { textDocument: { uri: "file:///test/Clean.purs", version: 2 }
+      , contentChanges: [ { text: "module Clean where\nimport Prelude\nx = map identity [1]\n" } ]
+      }
+    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    case mParams of
+      Nothing -> throwErr "No diagnostics received"
+      Just params -> do
+        let diags = getFieldArr "diagnostics" params
+        assert "now has diagnostics" (maybe false (\d -> Array.length d > 0) diags)
+
+  -- Protocol tests
+  log "\nProtocol:"
+
+  test st "shutdown succeeds" do
+    resp <- request client "shutdown" $ unsafeCoerce {}
+    assert "shutdown returns null" (isNullResult resp)
+
   -- Cleanup
   log ""
-  stopLSP client
+  notify client "exit" (unsafeCoerce {})
+  delay (Milliseconds 200.0)
+  client.kill
   void $ pscIde.killForced (Milliseconds 5000.0)
 
   -- Report
