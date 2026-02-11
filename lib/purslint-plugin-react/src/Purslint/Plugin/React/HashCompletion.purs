@@ -17,7 +17,6 @@ import Purslint.LSP.Types (CompletionItem, CompletionItemKind(..), CompletionPro
 import Purslint.Plugin.React.CursorContext as CursorContext
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.TypeParser as TypeParser
-import Unsafe.Coerce (unsafeCoerce)
 
 hashCompletionProvider :: Effect (Maybe Int) -> CompletionProvider
 hashCompletionProvider getPort =
@@ -53,13 +52,13 @@ handleAfterHash getPort content line char = do
                   case completionsResult of
                     Left _ -> pure []
                     Right completionsResponse -> do
-                      let candidates = extractCompletionEntries completionsResponse
+                      let candidates = Array.filter (\e -> e.declarationType == "value") (IDE.extractPscIdeResult completionsResponse :: Array CompletionEntry)
                       let matching = Array.filter (matchesTarget target) candidates
                       pure $ map candidateToCompletion matching
 
 resolveTargetType :: Foreign -> Maybe String
 resolveTargetType response = do
-  let entries = extractTypeEntries response
+  let entries = IDE.extractPscIdeResult response :: Array { identifier :: String, module :: String, expandedType :: String }
   entry <- Array.head entries
   let sig = TypeParser.parseFunctionSig entry.expandedType
   pure sig.returnType
@@ -119,15 +118,6 @@ lastIndexOf c str = go (String.length str - 1)
           Just ch | ch == c -> Just idx
           _ -> go (idx - 1)
 
-type TypeEntry = { identifier :: String, module :: String, expandedType :: String }
-
-extractTypeEntries :: Foreign -> Array TypeEntry
-extractTypeEntries response =
-  let
-    r = (unsafeCoerce response) :: { result :: Array TypeEntry, resultType :: String }
-  in
-    if r.resultType == "success" then r.result else []
-
 type CompletionEntry =
   { identifier :: String
   , module :: String
@@ -135,11 +125,3 @@ type CompletionEntry =
   , documentation :: String
   , declarationType :: String
   }
-
-extractCompletionEntries :: Foreign -> Array CompletionEntry
-extractCompletionEntries response =
-  let
-    r = (unsafeCoerce response) :: { result :: Array CompletionEntry, resultType :: String }
-  in
-    if r.resultType == "success" then Array.filter (\e -> e.declarationType == "value") r.result
-    else []

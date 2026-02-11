@@ -38,7 +38,10 @@ mkStore = do
   pure { props, docs }
 
 insertPropsBatch :: Array PropInsert -> PropsStore -> Effect Unit
-insertPropsBatch inserts store =
+insertPropsBatch inserts store = do
+  m <- Ref.read store.props
+  when (Map.size m > 1000) do
+    Ref.write Map.empty store.props
   Ref.modify_ (insertAll inserts) store.props
   where
   insertAll props m = Array.foldl

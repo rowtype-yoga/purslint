@@ -18,7 +18,6 @@ import Foreign (Foreign)
 import Purslint.Plugin.React.Components (extractPropsFromExpandedType)
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.PropIndex as PropIndex
-import Unsafe.Coerce (unsafeCoerce)
 
 indexFileImports :: PropIndex.PropsStore -> Int -> String -> Aff Unit
 indexFileImports db port content = do
@@ -115,11 +114,7 @@ type ComponentEntry =
 
 extractComponentEntries :: Foreign -> Array ComponentEntry
 extractComponentEntries response =
-  let
-    r = (unsafeCoerce response) :: { result :: Array { identifier :: String, module :: String, expandedType :: String }, resultType :: String }
-  in
-    if r.resultType /= "success" then []
-    else Array.mapMaybe toComponentEntry r.result
+  Array.mapMaybe toComponentEntry (IDE.extractPscIdeResult response :: Array { identifier :: String, module :: String, expandedType :: String })
 
 toComponentEntry :: { identifier :: String, module :: String, expandedType :: String } -> Maybe ComponentEntry
 toComponentEntry entry =

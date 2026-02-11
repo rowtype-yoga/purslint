@@ -32,7 +32,6 @@ import Purslint.Plugin.React.PropIndex as PropIndex
 import Purslint.Plugin.React.TypeParser as TypeParser
 import Effect.Ref (Ref)
 import Effect.Ref as Ref
-import Unsafe.Coerce (unsafeCoerce)
 
 propsSignatureHelpProvider :: PropIndex.PropsStore -> SignatureHelpProvider
 propsSignatureHelpProvider _db =
@@ -106,7 +105,7 @@ queryAndBuild db resolvedFieldsCache port content name ctx = do
       log $ "fnSigHelp: query error: " <> show err
       pure Nothing
     Right response -> do
-      let entries = extractTypeEntries response
+      let entries = IDE.extractPscIdeResult response :: Array TypeEntry
       log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
       buildSignatureHelp db resolvedFieldsCache name mModule ctx response
 
@@ -120,7 +119,7 @@ fieldTypeSigHelp port content parentName fieldName = do
   case result of
     Left _ -> pure Nothing
     Right response -> do
-      let entries = extractTypeEntries response
+      let entries = IDE.extractPscIdeResult response :: Array TypeEntry
       case Array.head entries of
         Nothing -> pure Nothing
         Just entry ->
@@ -148,7 +147,7 @@ resolvePort getPort = liftEffect getPort
 buildSignatureHelp :: PropIndex.PropsStore -> ResolvedFieldsCache -> String -> Maybe String -> CursorContext.ContextResult -> Foreign -> Aff (Maybe SignatureHelp)
 buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
   startTime <- liftEffect $ currentTimeMillis
-  let entries = extractTypeEntries response
+  let entries = IDE.extractPscIdeResult response :: Array TypeEntry
   t1 <- liftEffect $ currentTimeMillis
   log $ "🔍 extractTypeEntries: " <> show (t1 - startTime) <> "ms"
 
@@ -294,13 +293,6 @@ type TypeEntry =
   , expandedType :: String
   , definedAt :: DefinedAt
   }
-
-extractTypeEntries :: Foreign -> Array TypeEntry
-extractTypeEntries response =
-  let
-    r = (unsafeCoerce response) :: { result :: Array TypeEntry, resultType :: String }
-  in
-    if r.resultType == "success" then r.result else []
 
 type CursorContext = { identifier :: String, fieldName :: String }
 

@@ -3,6 +3,7 @@ module Purslint.Plugin.React.IDE
   , queryType
   , queryTypeInModule
   , queryComplete
+  , extractPscIdeResult
   ) where
 
 import Prelude
@@ -13,6 +14,7 @@ import Effect.Aff (Aff, throwError, error)
 import Effect.Aff.Compat (EffectFnAff, fromEffectFnAff)
 import Effect.Class (liftEffect)
 import Foreign (Foreign, unsafeToForeign)
+import Unsafe.Coerce (unsafeCoerce)
 
 foreign import readPortFile :: String -> Effect String
 foreign import queryPscIde :: Int -> Foreign -> EffectFnAff Foreign
@@ -44,6 +46,11 @@ queryTypeInModule port identifier moduleName = do
           }
       }
   fromEffectFnAff $ queryPscIde port cmd
+
+extractPscIdeResult :: forall a. Foreign -> Array a
+extractPscIdeResult response = do
+  let r = (unsafeCoerce response) :: { result :: Array a, resultType :: String }
+  if r.resultType == "success" then r.result else []
 
 queryComplete :: Int -> String -> Aff Foreign
 queryComplete port prefix = do

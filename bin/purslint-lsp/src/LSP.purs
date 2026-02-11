@@ -118,8 +118,9 @@ import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
 import Purslint.Plugin.React.IDE as IDE
 import Effect.Class (liftEffect)
 
-import Data.Foldable (foldMap)
+import Data.Foldable (foldMap, for_)
 import Data.Traversable (traverse)
+import Data.Tuple.Nested ((/\), type (/\))
 
 allRules :: Array Rule
 allRules =
@@ -337,6 +338,14 @@ mkResponse reqId =
     , result: mkNull unit
     }
 
+mkErrorResponse :: Int -> Int -> String -> String
+mkErrorResponse reqId code msg =
+  Stdio.stringifyJSON $ unsafeCoerce
+    { jsonrpc: "2.0"
+    , id: reqId
+    , error: { code, message: msg }
+    }
+
 -- | Create code action response
 mkCodeActionResponse :: Int -> Array Foreign -> String
 mkCodeActionResponse reqId actions =
@@ -467,7 +476,8 @@ handleMessage stateRef msg = do
   else if method == "exit" then do
     Stdio.logMessage "Exit"
   else
-    pure unit
+    when (hasKey "id" msg) do
+      Stdio.writeMessage $ mkErrorResponse reqId (-32601) ("Method not found: " <> method)
 
 handleDidChangeConfiguration :: Ref LSPState -> Foreign -> Effect Unit
 handleDidChangeConfiguration stateRef msg = do
@@ -482,6 +492,9 @@ handleDidChangeConfiguration stateRef msg = do
           let config = parseSettings state.registry settings
           Ref.modify_ (_ { config = config }) stateRef
           Stdio.logMessage $ "Config updated, disabled rules: " <> show (Array.length config.disabledRules)
+          state' <- Ref.read stateRef
+          for_ (Map.toUnfoldable state'.documents :: Array (String /\ String)) \(uri /\ text) ->
+            debounceLint stateRef uri text
 
 handleDidOpen :: Ref LSPState -> Foreign -> Effect Unit
 handleDidOpen stateRef msg = do
@@ -888,7 +901,10 @@ mainLoop stateRef = do
           liftEffect $ Stdio.logMessage $ ">> " <> method <> (if reqId > 0 then " #" <> show reqId else "")
           result <- try $ liftEffect $ handleMessage stateRef msg
           case result of
-            Left err -> liftEffect $ Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
+            Left err -> liftEffect do
+              Stdio.logMessage $ "CRASH in handleMessage (" <> method <> "): " <> show err
+              when (hasKey "id" msg) do
+                Stdio.writeMessage $ mkErrorResponse reqId (-32603) ("Internal error: " <> show err)
             Right _ -> pure unit
           if method == "exit" then liftEffect do
             Stdio.logMessage "purslint-lsp exiting"
@@ -920,7 +936,12 @@ monitorParentProcess pid = do
 
 pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
 pollPort portRef = do
-  Aff.delay (1.0 # Seconds # fromDuration)
+  current <- liftEffect $ Ref.read portRef
+  let
+    interval = case current of
+      Just _ -> 10.0
+      Nothing -> 1.0
+  Aff.delay (interval # Seconds # fromDuration)
   result <- try IDE.readPscIdePort
   case result of
     Left _ -> liftEffect $ Ref.write Nothing portRef

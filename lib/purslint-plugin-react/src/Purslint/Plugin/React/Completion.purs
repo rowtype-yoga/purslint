@@ -12,13 +12,11 @@ import Data.String.CodeUnits as CodeUnits
 import Effect (Effect)
 import Effect.Aff (Aff, try)
 import Effect.Class (liftEffect)
-import Foreign (Foreign)
 import Purslint.LSP.Types (CompletionItem, CompletionItemKind(..), CompletionProvider)
 import Purslint.Plugin.React.Components as Components
 import Purslint.Plugin.React.CursorContext as CursorContext
 import Purslint.Plugin.React.IDE as IDE
 import Purslint.Plugin.React.PropIndex as PropIndex
-import Unsafe.Coerce (unsafeCoerce)
 
 propsCompletionProvider :: PropIndex.PropsStore -> Effect (Maybe Int) -> CompletionProvider
 propsCompletionProvider db getPort =
@@ -47,7 +45,7 @@ onDemandRecordCompletion getPort identifier = do
       case result of
         Left _ -> pure []
         Right response -> do
-          let entries = extractTypeEntries response
+          let entries = IDE.extractPscIdeResult response :: Array { identifier :: String, module :: String, expandedType :: String }
           case Array.head entries of
             Nothing -> pure []
             Just entry ->
@@ -63,15 +61,6 @@ recordFieldToCompletion field =
   , documentation: Nothing
   , insertText: Just (field.name <> ": ")
   }
-
-type TypeEntry = { identifier :: String, module :: String, expandedType :: String }
-
-extractTypeEntries :: Foreign -> Array TypeEntry
-extractTypeEntries response =
-  let
-    r = (unsafeCoerce response) :: { result :: Array TypeEntry, resultType :: String }
-  in
-    if r.resultType == "success" then r.result else []
 
 fieldToCompletion :: { field_name :: String, field_type :: String } -> CompletionItem
 fieldToCompletion field =
