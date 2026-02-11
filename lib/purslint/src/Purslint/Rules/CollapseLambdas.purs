@@ -39,11 +39,11 @@ collapseLambdasRule = run # mkRule (RuleId "CollapseLambdas")
               { ruleId: RuleId "CollapseLambdas"
               , message: WarningMessage "Collapse nested lambdas"
               , range: rangeOf expr
-              , severity: Hint
+              , severity: Refactor
               , suggestion: Just $ Suggestion
                   { replacement: ReplacementText replacement
                   , description: SuggestionDescription "\\x -> \\y -> body can be simplified to \\x y -> body"
-                    , requiredImports: []
+                  , requiredImports: []
                   }
               }
           ]
@@ -53,4 +53,3 @@ collapseLambdasRule = run # mkRule (RuleId "CollapseLambdas")
   getBinderName :: Binder Void -> Maybe String
   getBinderName (BinderVar (Name { name: Ident n })) = Just n
   getBinderName _ = Nothing
-
