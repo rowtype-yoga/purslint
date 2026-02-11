@@ -31,17 +31,24 @@ useDollarRule = mkRule (RuleId "UseDollar") run
   checkExpr expr = case expr of
     -- Match function application where last arg is parenthesized
     -- f a b (expr) -> f a b $ expr
-    ExprApp fn args ->
-      case NEA.last args of
-        AppTerm (ExprParens (Wrapped { value: inner }))
-          -- Don't suggest $ for atomic expressions - parens are likely redundant anyway
-          | not (isAtomicExpr inner)
-          -- Don't suggest $ if inner is a section (would change semantics)
-          , not (isSection inner) ->
-              [ mkWarning expr fn args inner ]
-        _ -> []
+    ExprApp fn args
+      -- Don't suggest $ when visible type applications are present
+      | not (Array.any isTypeApp (NEA.toArray args)) ->
+          case NEA.last args of
+            AppTerm (ExprParens (Wrapped { value: inner }))
+              -- Don't suggest $ for atomic expressions - parens are likely redundant anyway
+              | not (isAtomicExpr inner)
+              -- Don't suggest $ if inner is a section (would change semantics)
+              , not (isSection inner) ->
+                  [ mkWarning expr fn args inner ]
+            _ -> []
 
     _ -> []
+
+  isTypeApp :: AppSpine Expr Void -> Boolean
+  isTypeApp = case _ of
+    AppType _ _ -> true
+    _ -> false
 
   -- Check if expression is atomic (never needs parens)
   isAtomicExpr :: Expr Void -> Boolean
@@ -71,11 +78,11 @@ useDollarRule = mkRule (RuleId "UseDollar") run
     let
       argsArray = NEA.toArray args
       initArgs = Array.dropEnd 1 argsArray
-      
+
       prefix = case initArgs of
         [] -> printExpr fn
         _ -> printExpr fn <> " " <> (initArgs # map printAppSpine # Array.intercalate " ")
-      
+
       replacement = prefix <> " $ " <> printExpr inner
     in
       LintWarning
@@ -86,7 +93,7 @@ useDollarRule = mkRule (RuleId "UseDollar") run
         , suggestion: Just $ Suggestion
             { replacement: ReplacementText replacement
             , description: SuggestionDescription "Replace parentheses with $"
-              , requiredImports: []
+            , requiredImports: []
             }
         }
 
@@ -94,4 +101,3 @@ useDollarRule = mkRule (RuleId "UseDollar") run
   printAppSpine = case _ of
     AppTerm e -> printExpr e
     AppType _ t -> "@" <> printType t
-

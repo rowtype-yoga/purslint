@@ -1782,6 +1782,12 @@ useDollarTests =
   , assertWarningCount "UseDollar: no fire on atomic arg" [ useDollarRule ]
       (withPrelude "x = f (1)")
       0
+  , assertWarningCount "UseDollar: no fire when VTA in args" [ useDollarRule ]
+      (withPrelude "x = show @Int (add 1 2)")
+      0
+  , assertWarningCount "UseDollar: no fire on VTA-only call" [ useDollarRule ]
+      (withPrelude "x = f @String @Int (complex expr)")
+      0
   ]
 
 -- ============================================================================
