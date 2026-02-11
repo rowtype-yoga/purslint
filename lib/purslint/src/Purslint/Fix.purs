@@ -118,7 +118,7 @@ applyAllFixes source (LintResult result) =
     not (aEndsBeforeB || bEndsBeforeA)
     where
     aEndsBeforeB = a.end.line < b.start.line || (a.end.line == b.start.line && a.end.column <= b.start.column)
-    bEndsBeforeA = b.end.line < a.start.line || (b.end.line == a.start.line && b.end.column <= b.start.column)
+    bEndsBeforeA = b.end.line < a.start.line || (b.end.line == a.start.line && b.end.column <= a.start.column)
 
 shiftRange :: Int -> SourceRange -> SourceRange
 shiftRange lineDelta range =

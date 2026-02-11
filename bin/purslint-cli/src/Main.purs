@@ -124,10 +124,11 @@ availablePlugins = [ ReactPlugin.plugin ]
 -- | Plugin registry
 registry :: Registry.PluginRegistry
 registry = Registry.mkRegistry availablePlugins
+
 allRules :: Array Rule
 allRules =
   [ alternativeLawRule
-  
+
   , booleanSimplifyRule
   , collapseLambdasRule
   , concatMapRule
@@ -212,7 +213,7 @@ allRules =
   ]
 
 -- | Load config from .purslintrc file
-loadConfig :: Effect _ 
+loadConfig :: Effect _
 loadConfig = do
   hasConfig <- FS.exists ".purslintrc"
   if hasConfig then do
@@ -225,7 +226,7 @@ loadConfig = do
 formatRange :: { start :: { line :: Int, column :: Int }, end :: { line :: Int, column :: Int } } -> String
 formatRange r = show (r.start.line + 1) <> ":" <> show (r.start.column + 1) <> "-" <> show (r.end.line + 1) <> ":" <> show (r.end.column + 1)
 
--- | Format severity for display  
+-- | Format severity for display
 formatSeverity :: Severity -> String
 formatSeverity Refactor = "[refactor]"
 formatSeverity Hint = "[hint]"
@@ -234,11 +235,11 @@ formatSeverity Error = "[error]"
 
 -- | Format a single warning for display
 formatWarning :: String -> LintWarning -> String
-formatWarning filePath (LintWarning w) = 
+formatWarning filePath (LintWarning w) =
   filePath <> ":" <> formatRange w.range <> " " <> formatSeverity w.severity <> " " <> unwrap w.ruleId <> ": " <> unwrap w.message <>
-  case w.suggestion of
-    Nothing -> ""
-    Just (Suggestion s) -> "\n  Replace with: " <> unwrap s.replacement
+    case w.suggestion of
+      Nothing -> ""
+      Just (Suggestion s) -> "\n  Replace with: " <> unwrap s.replacement
 
 -- | Lint a single file with config
 lintFileWithConfig :: Array Rule -> String -> Effect Int
@@ -297,9 +298,13 @@ lintPathWithConfig rules path = do
   stats <- FS.stat path
   if stats.isDirectory then do
     files <- findPursFiles path
-    counts <- Array.foldM (\acc file -> do
-      count <- lintFileWithConfig rules file
-      pure (acc + count)) 0 files
+    counts <- Array.foldM
+      ( \acc file -> do
+          count <- lintFileWithConfig rules file
+          pure (acc + count)
+      )
+      0
+      files
     pure counts
   else
     lintFileWithConfig rules path
@@ -310,9 +315,13 @@ fixPath rules path = do
   stats <- FS.stat path
   if stats.isDirectory then do
     files <- findPursFiles path
-    counts <- Array.foldM (\acc file -> do
-      count <- fixFile rules file
-      pure (acc + count)) 0 files
+    counts <- Array.foldM
+      ( \acc file -> do
+          count <- fixFile rules file
+          pure (acc + count)
+      )
+      0
+      files
     pure counts
   else
     fixFile rules path
@@ -320,7 +329,7 @@ fixPath rules path = do
 -- | Show usage
 showUsage :: Effect Unit
 showUsage = do
-  log "purslint - a linter for PureScript (82 rules)"
+  log "purslint - a linter for PureScript (83 rules)"
   log ""
   log "Usage: purslint [OPTIONS] [FILES/DIRECTORIES...]"
   log ""
@@ -354,7 +363,9 @@ initConfig = do
   if hasConfig then
     log ".purslintrc already exists"
   else do
-    let sampleConfig = """# purslint configuration
+    let
+      sampleConfig =
+        """# purslint configuration
 # Add rule names (one per line) to disable them
 # Example:
 # EtaReduce
@@ -413,20 +424,28 @@ main = do
       else do
         -- Load config and filter rules
         config <- loadConfig
-        let pluginRules = Registry.getEnabledRules ["yoga-react"] registry  -- Temporarily force enable for testing
+        let pluginRules = Registry.getEnabledRules [ "yoga-react" ] registry -- Temporarily force enable for testing
         let enabledRules = filterRules pluginRules config
 
         if cli.fix then do
           -- Fix mode
-          _ <- Array.foldM (\acc path -> do
-            count <- fixPath enabledRules path
-            pure (acc + count)) 0 cli.paths
+          _ <- Array.foldM
+            ( \acc path -> do
+                count <- fixPath enabledRules path
+                pure (acc + count)
+            )
+            0
+            cli.paths
           pure unit
         else do
           -- Lint mode
-          totalWarnings <- Array.foldM (\acc path -> do
-            count <- lintPathWithConfig enabledRules path
-            pure (acc + count)) 0 cli.paths
+          totalWarnings <- Array.foldM
+            ( \acc path -> do
+                count <- lintPathWithConfig enabledRules path
+                pure (acc + count)
+            )
+            0
+            cli.paths
           when (totalWarnings > 0) do
             log ""
             log $ "Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s"
