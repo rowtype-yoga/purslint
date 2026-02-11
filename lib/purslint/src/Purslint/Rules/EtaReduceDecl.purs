@@ -55,7 +55,7 @@ etaReduceDeclRule = mkRule (RuleId "EtaReduceDecl") run
             { ruleId: RuleId "EtaReduceDecl"
             , message: WarningMessage "Declaration can be eta reduced"
             , range: fullRange
-            , severity: Refactor
+            , severity: Hint
             , suggestion: Just $ Suggestion
                 { replacement: ReplacementText ("= " <> newRhs)
                 , description: SuggestionDescription "Remove redundant parameter"

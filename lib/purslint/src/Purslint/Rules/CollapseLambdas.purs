@@ -39,7 +39,7 @@ collapseLambdasRule = run # mkRule (RuleId "CollapseLambdas")
               { ruleId: RuleId "CollapseLambdas"
               , message: WarningMessage "Collapse nested lambdas"
               , range: rangeOf expr
-              , severity: Refactor
+              , severity: Hint
               , suggestion: Just $ Suggestion
                   { replacement: ReplacementText replacement
                   , description: SuggestionDescription "\\x -> \\y -> body can be simplified to \\x y -> body"

@@ -59,7 +59,7 @@ etaReduceRule = mkRule (RuleId "EtaReduce") run
                     { ruleId: RuleId "EtaReduce"
                     , message: WarningMessage "Lambda can be eta reduced"
                     , range: rangeOf fullExpr
-                    , severity: Refactor
+                    , severity: Hint
                     , suggestion: Just $ Suggestion
                         { replacement: ReplacementText fnText
                         , description: SuggestionDescription $ "\\x -> f x can be simplified to f"

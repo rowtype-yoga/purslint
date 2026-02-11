@@ -77,7 +77,7 @@ usePatternGuardsRule = mkRule (RuleId "UsePatternGuards") run
                         { ruleId: RuleId "UsePatternGuards"
                         , message: WarningMessage "Nested case expressions can be flattened using pattern guards"
                         , range: range
-                        , severity: Refactor
+                        , severity: Hint
                         , suggestion: Just $ Suggestion
                             { replacement: ReplacementText replacement
                             , description: SuggestionDescription $ "Use pattern guards instead of " <> show result.depth <> " nested case expressions"
