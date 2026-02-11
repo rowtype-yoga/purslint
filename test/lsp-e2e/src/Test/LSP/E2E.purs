@@ -16,7 +16,7 @@ import Effect.Ref as Ref
 import Foreign (Foreign)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync as FS
-import Test.LSP.Client (LSPClient, startLSP, stopLSP, request, notify, waitForNotification)
+import Test.LSP.Client (LSPClient, startLSP, request, notify, waitForNotification)
 import Test.LSP.TCP (queryTcp)
 import Node.Library.Execa (execa)
 import Unsafe.Coerce (unsafeCoerce)
