@@ -424,8 +424,8 @@ main = do
       else do
         -- Load config and filter rules
         config <- loadConfig
-        let pluginRules = Registry.getEnabledRules [ "yoga-react" ] registry -- Temporarily force enable for testing
-        let enabledRules = filterRules pluginRules config
+        let pluginRules = Registry.getEnabledRules [ "yoga-react" ] registry
+        let enabledRules = filterRules (allRules <> pluginRules) config
 
         if cli.fix then do
           -- Fix mode
