@@ -16,12 +16,12 @@ import Data.String.CodeUnits as CodeUnits
 import Data.String.Regex (regex, replace) as Regex
 import Data.String.Regex.Flags (global) as Regex
 import Effect (Effect)
-import Effect.Aff (Aff, launchAff_, try, forkAff, delay)
+import Effect.Aff (Aff, try, forkAff, delay)
 import Data.Time.Duration (Milliseconds(..))
 import Effect.Class (liftEffect)
 import Effect.Console as Console
 
-import Foreign (Foreign)
+import Foreign (Foreign, unsafeToForeign)
 import Purslint.LSP.Types (MarkupContent, SignatureHelp, SignatureHelpProvider)
 import Purslint.Plugin.React.Components as Components
 import Purslint.Plugin.React.CursorContext as CursorContext
@@ -88,6 +88,20 @@ data RemoteData a = NotAsked | Loading | Ready a
 
 type ResolvedFieldsCache = Ref { key :: String, value :: RemoteData (Maybe String) }
 
+-- Convert TypeEntry to Foreign in psc-ide response format
+typeEntryToForeign :: PropIndex.TypeEntry -> Foreign
+typeEntryToForeign entry =
+  unsafeToForeign
+    { resultType: "success"
+    , result:
+        [ { identifier: entry.identifier
+          , module: entry.module
+          , expandedType: entry.expandedType
+          , definedAt: entry.definedAt
+          }
+        ]
+    }
+
 queryAndBuild :: PropIndex.PropsStore -> ResolvedFieldsCache -> Int -> String -> String -> CursorContext.ContextResult -> Aff (Maybe SignatureHelp)
 queryAndBuild db resolvedFieldsCache port content name ctx = do
   tStart <- liftEffect $ currentTimeMillis
@@ -95,19 +109,40 @@ queryAndBuild db resolvedFieldsCache port content name ctx = do
   let mModule = Array.findMap (\i -> if i.identifier == name then Just i.moduleName else Nothing) imports
   t1 <- liftEffect $ currentTimeMillis
   log $ "fnSigHelp: name=" <> name <> " module=" <> show mModule <> " port=" <> show port <> " | parseImports=" <> show (t1 - tStart) <> "ms"
-  result <- try case mModule of
-    Just modName -> IDE.queryTypeInModule port name modName
-    Nothing -> IDE.queryType port name
-  t2 <- liftEffect $ currentTimeMillis
-  log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
-  case result of
-    Left err -> do
-      log $ "fnSigHelp: query error: " <> show err
-      pure Nothing
-    Right response -> do
-      let entries = IDE.extractPscIdeResult response :: Array TypeEntry
-      log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
+
+  -- NEW: Check type cache first
+  cachedType <- case mModule of
+    Just modName -> liftEffect $ PropIndex.lookupTypeInfo db name modName
+    Nothing -> pure Nothing
+
+  case cachedType of
+    Just typeEntry -> do
+      -- Use cached type, skip psc-ide query
+      tCacheHit <- liftEffect $ currentTimeMillis
+      log $ "⚡ Type cache HIT, skipping IDE query (" <> show (tCacheHit - t1) <> "ms)"
+      let response = typeEntryToForeign typeEntry
       buildSignatureHelp db resolvedFieldsCache name mModule ctx response
+    Nothing -> do
+      -- Cache miss or stale, query psc-ide
+      result <- try case mModule of
+        Just modName -> IDE.queryTypeInModule port name modName
+        Nothing -> IDE.queryType port name
+      t2 <- liftEffect $ currentTimeMillis
+      log $ "⏰ IDE query took: " <> show (t2 - t1) <> "ms"
+      case result of
+        Left err -> do
+          log $ "fnSigHelp: query error: " <> show err
+          pure Nothing
+        Right response -> do
+          let entries = IDE.extractPscIdeResult response :: Array PropIndex.TypeEntry
+          log $ "fnSigHelp: " <> show (Array.length entries) <> " entries"
+
+          -- NEW: Cache the result for next time
+          case Array.head entries of
+            Just entry -> liftEffect $ PropIndex.cacheTypeInfo entry db
+            Nothing -> pure unit
+
+          buildSignatureHelp db resolvedFieldsCache name mModule ctx response
 
 fieldTypeSigHelp :: Int -> String -> String -> String -> Aff (Maybe SignatureHelp)
 fieldTypeSigHelp port content parentName fieldName = do
@@ -145,7 +180,7 @@ resolvePort :: Effect (Maybe Int) -> Aff (Maybe Int)
 resolvePort getPort = liftEffect getPort
 
 buildSignatureHelp :: PropIndex.PropsStore -> ResolvedFieldsCache -> String -> Maybe String -> CursorContext.ContextResult -> Foreign -> Aff (Maybe SignatureHelp)
-buildSignatureHelp db resolvedFieldsCache name mModule ctx response = do
+buildSignatureHelp db resolvedFieldsCache name _mModule ctx response = do
   startTime <- liftEffect $ currentTimeMillis
   let entries = IDE.extractPscIdeResult response :: Array TypeEntry
   t1 <- liftEffect $ currentTimeMillis

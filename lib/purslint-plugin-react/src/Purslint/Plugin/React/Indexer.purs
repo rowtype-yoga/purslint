@@ -10,7 +10,7 @@ import Data.Either (Either(..))
 import Data.Maybe (Maybe(..))
 import Data.String (Pattern(..))
 import Data.String as String
-import Data.Traversable (for, for_)
+import Data.Traversable (for)
 import Effect.Aff (Aff, try)
 import Effect.Class (liftEffect)
 import Effect.Console as Console
