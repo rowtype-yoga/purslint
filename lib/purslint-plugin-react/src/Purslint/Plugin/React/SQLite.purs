@@ -8,7 +8,6 @@ module Purslint.Plugin.React.SQLite
   , prepareStatement
   , runStatement
   , queryStatement
-  , ensureDatabaseDir
   ) where
 
 import Prelude
@@ -25,7 +24,6 @@ foreign import querySyncImpl :: Database -> String -> Effect (Array Foreign)
 foreign import prepareStatementImpl :: Database -> String -> Effect Statement
 foreign import runStatementImpl :: Statement -> Array Foreign -> Effect Unit
 foreign import queryStatementImpl :: Statement -> Array Foreign -> Effect (Array Foreign)
-foreign import ensureDatabaseDirImpl :: Effect String
 
 openDatabase :: String -> Effect Database
 openDatabase = openDatabaseImpl
@@ -47,6 +45,3 @@ runStatement = runStatementImpl
 
 queryStatement :: Statement -> Array Foreign -> Effect (Array Foreign)
 queryStatement = queryStatementImpl
-
-ensureDatabaseDir :: Effect String
-ensureDatabaseDir = ensureDatabaseDirImpl
