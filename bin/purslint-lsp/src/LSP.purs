@@ -922,7 +922,12 @@ main = do
     reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
     let registry = Registry.mkRegistry [ reactPlugin ]
     stateRef <- liftEffect $ Ref.new { config: defaultConfig, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
-    void $ forkAff $ pollPort portRef
+    liftEffect $ void $ IDE.watchPscIdePort \mPort -> do
+      old <- Ref.read portRef
+      Ref.write mPort portRef
+      when (old /= mPort) $ case mPort of
+        Just p -> Stdio.logMessage $ "psc-ide port discovered: " <> show p
+        Nothing -> Stdio.logMessage "psc-ide port file removed"
     mainLoop stateRef
 
 monitorParentProcess :: Int -> Aff Unit
@@ -933,22 +938,3 @@ monitorParentProcess pid = do
   else liftEffect do
     Stdio.logMessage $ "Parent process " <> show pid <> " exited, shutting down"
     Process.exit' 0
-
-pollPort :: Ref.Ref (Maybe Int) -> Aff Unit
-pollPort portRef = do
-  current <- liftEffect $ Ref.read portRef
-  let
-    interval = case current of
-      Just _ -> 10.0
-      Nothing -> 1.0
-  Aff.delay (interval # Seconds # fromDuration)
-  result <- try IDE.readPscIdePort
-  case result of
-    Left _ -> liftEffect $ Ref.write Nothing portRef
-    Right p -> do
-      old <- liftEffect $ Ref.read portRef
-      liftEffect $ Ref.write (Just p) portRef
-      when (old /= Just p) $ liftEffect
-        $ Stdio.logMessage
-        $ "psc-ide port discovered: " <> show p
-  pollPort portRef

@@ -1,5 +1,6 @@
 module Purslint.Plugin.React.IDE
   ( readPscIdePort
+  , watchPscIdePort
   , queryType
   , queryTypeInModule
   , queryComplete
@@ -17,6 +18,7 @@ import Foreign (Foreign, unsafeToForeign)
 import Unsafe.Coerce (unsafeCoerce)
 
 foreign import readPortFile :: String -> Effect String
+foreign import watchPortFileImpl :: String -> (String -> Effect Unit) -> Effect (Effect Unit)
 foreign import queryPscIde :: Int -> Foreign -> EffectFnAff Foreign
 
 readPscIdePort :: Aff Int
@@ -25,6 +27,10 @@ readPscIdePort = do
   case Int.fromString portStr of
     Just port -> pure port
     Nothing -> throwError $ error "Invalid port in .psc-ide-port"
+
+watchPscIdePort :: (Maybe Int -> Effect Unit) -> Effect (Effect Unit)
+watchPscIdePort onChange = watchPortFileImpl ".psc-ide-port" \content ->
+  onChange (Int.fromString content)
 
 queryType :: Int -> String -> Aff Foreign
 queryType port identifier = do
