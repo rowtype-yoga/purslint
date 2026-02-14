@@ -17,14 +17,14 @@ type Config =
 defaultConfig :: Config
 defaultConfig =
   { disabledRules: []
-  , plugins: [ "yoga-react" ]
+  , plugins: [ "yoga-react", "yoga-postgres" ]
   , pluginOptions: Nothing
   }
 
 parseConfig :: String -> Config
 parseConfig str =
   { disabledRules: rules
-  , plugins: [ "yoga-react" ]
+  , plugins: [ "yoga-react", "yoga-postgres" ]
   , pluginOptions: Nothing
   }
   where

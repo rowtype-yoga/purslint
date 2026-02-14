@@ -18,6 +18,7 @@ import LSP.Stdio as Stdio
 import Purslint.Config (Config, defaultConfig, filterRules)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
+import Purslint.Plugin.YogaPostgres as YogaPostgresPlugin
 import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider, SignatureInformation, ParameterInformation)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
@@ -308,7 +309,7 @@ mkInitializeResponse reqId =
             { textDocumentSync: 1 -- Full sync
             , codeActionProvider: true
             , completionProvider:
-                { triggerCharacters: [ "{", ",", "#", " " ]
+                { triggerCharacters: [ "{", ",", "#", " ", "@", "\"" ]
                 , resolveProvider: false
                 }
             , signatureHelpProvider:
@@ -398,23 +399,23 @@ parseSettings reg settings =
       -- Check if all rules are disabled
       case getFieldBool "enabled" purslintObj of
         Just false ->
-          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react" ], pluginOptions: Nothing } -- Disable all rules
+          { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react", "yoga-postgres" ], pluginOptions: Nothing } -- Disable all rules
         _ ->
           -- Get disabled rules list
           case getFieldArr "disabledRules" purslintObj of
             Just arr ->
-              { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react" ], pluginOptions: Nothing }
+              { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react", "yoga-postgres" ], pluginOptions: Nothing }
             Nothing -> defaultConfig
     Nothing ->
       -- Try flat format: purslint.disabledRules
       case getFieldArr "purslint.disabledRules" settings of
         Just arr ->
-          { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react" ], pluginOptions: Nothing }
+          { disabledRules: Array.mapMaybe parseRuleId arr, plugins: [ "yoga-react", "yoga-postgres" ], pluginOptions: Nothing }
         Nothing ->
           -- Try purslint.enabled
           case getFieldBool "purslint.enabled" settings of
             Just false ->
-              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react" ], pluginOptions: Nothing }
+              { disabledRules: map (\r -> r.ruleId) (Registry.getAllRules reg), plugins: [ "yoga-react", "yoga-postgres" ], pluginOptions: Nothing }
             _ -> defaultConfig
 
   where
@@ -920,7 +921,7 @@ main = do
   launchAff_ do
     db <- liftEffect $ PropIndex.mkStore
     reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
-    let registry = Registry.mkRegistry [ reactPlugin ]
+    let registry = Registry.mkRegistry [ reactPlugin, YogaPostgresPlugin.plugin ]
     stateRef <- liftEffect $ Ref.new { config: defaultConfig, documents: Map.empty, propsDb: db, pscIdePort: Nothing, registry, portRef, lintFiber: lintFiberRef }
     liftEffect $ void $ IDE.watchPscIdePort \mPort -> do
       old <- Ref.read portRef
