@@ -13,3 +13,5 @@ package:
     - newtype
     - ordered-collections
     - tuples
+    - aff
+    - effect

@@ -414,7 +414,9 @@
         "path": "lib/purslint-plugin-yoga-postgres",
         "core": {
           "dependencies": [
+            "aff",
             "arrays",
+            "effect",
             "either",
             "foldable-traversable",
             "integers",
