@@ -5,6 +5,8 @@ import Purslint.Plugin.YogaPostgres.Rules.InvalidOperator (invalidOperatorRule)
 import Purslint.Plugin.YogaPostgres.Rules.UnknownFunction (unknownFunctionRule)
 import Purslint.Plugin.YogaPostgres.Rules.UnbalancedParens (unbalancedParensRule)
 import Purslint.Plugin.YogaPostgres.Rules.InvalidLimitOffset (invalidLimitOffsetRule)
+import Purslint.Plugin.YogaPostgres.Rules.InvalidPredicateStructure (invalidPredicateStructureRule)
+import Purslint.Plugin.YogaPostgres.Rules.InvalidOrderByStructure (invalidOrderByStructureRule)
 import Purslint.Plugin.YogaPostgres.Completion (sqlCompletionProvider)
 
 plugin :: Plugin
@@ -20,6 +22,8 @@ plugin =
           , unknownFunctionRule
           , unbalancedParensRule
           , invalidLimitOffsetRule
+          , invalidPredicateStructureRule
+          , invalidOrderByStructureRule
           ]
       , completionProviders: [ sqlCompletionProvider ]
       , hoverProviders: []
