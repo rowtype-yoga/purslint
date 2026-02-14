@@ -12,6 +12,7 @@ package:
     - prelude
     - purslint
     - purslint-plugin-react
+    - purslint-plugin-yoga-postgres
     - strings
     - node-buffer
     - node-fs

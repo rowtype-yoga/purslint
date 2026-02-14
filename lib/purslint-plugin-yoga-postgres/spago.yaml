@@ -1,0 +1,15 @@
+package:
+  name: purslint-plugin-yoga-postgres
+  dependencies:
+    - purslint
+    - arrays
+    - maybe
+    - prelude
+    - strings
+    - either
+    - integers
+    - foldable-traversable
+    - language-cst-parser
+    - newtype
+    - ordered-collections
+    - tuples

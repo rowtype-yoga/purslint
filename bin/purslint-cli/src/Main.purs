@@ -107,6 +107,7 @@ import Purslint.Runner (runRules)
 import Purslint.Plugin (Plugin)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
+import Purslint.Plugin.YogaPostgres as YogaPostgresPlugin
 import Purslint.Types (LintResult(..), LintWarning(..), Severity(..), SourceCode(..), Suggestion(..))
 
 type CliOptions =
@@ -119,7 +120,7 @@ type CliOptions =
 -- | All available rules (83 total)
 -- | Available plugins
 availablePlugins :: Array Plugin
-availablePlugins = [ ReactPlugin.plugin ]
+availablePlugins = [ ReactPlugin.plugin, YogaPostgresPlugin.plugin ]
 
 -- | Plugin registry
 registry :: Registry.PluginRegistry
@@ -424,7 +425,7 @@ main = do
       else do
         -- Load config and filter rules
         config <- loadConfig
-        let pluginRules = Registry.getEnabledRules [ "yoga-react" ] registry
+        let pluginRules = Registry.getEnabledRules [ "yoga-react", "yoga-postgres" ] registry
         let enabledRules = filterRules (allRules <> pluginRules) config
 
         if cli.fix then do
