@@ -884,8 +884,8 @@ mkDisableRuleAction ruleId diagnostic =
     }
 
 -- | Main loop - event driven via Aff stdin reading
-mainLoop :: Ref LSPState -> Aff Unit
-mainLoop stateRef = do
+mainLoop :: Ref Boolean -> Ref LSPState -> Aff Unit
+mainLoop initializedRef stateRef = do
   msgStr <- Stdio.readMessage
   case msgStr of
     Nothing -> liftEffect do
@@ -895,10 +895,11 @@ mainLoop stateRef = do
       case Stdio.parseJSON str of
         Nothing -> do
           liftEffect $ Stdio.logMessage "Failed to parse message"
-          mainLoop stateRef
+          mainLoop initializedRef stateRef
         Just msg -> do
           let method = fromMaybe "" (getField "method" msg)
           let reqId = fromMaybe 0 (getFieldInt "id" msg)
+          when (method == "initialize") $ liftEffect $ Ref.write true initializedRef
           liftEffect $ Stdio.logMessage $ ">> " <> method <> (if reqId > 0 then " #" <> show reqId else "")
           result <- try $ liftEffect $ handleMessage stateRef msg
           case result of
@@ -910,15 +911,18 @@ mainLoop stateRef = do
           if method == "exit" then liftEffect do
             Stdio.logMessage "purslint-lsp exiting"
             Process.exit' 0
-          else mainLoop stateRef
+          else mainLoop initializedRef stateRef
 
 main :: Effect Unit
 main = do
   Stdio.logMessage "purslint-lsp starting..."
   portRef <- Ref.new (Nothing :: Maybe Int)
   lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
+  initializedRef <- Ref.new false
   let getPort = Ref.read portRef
   launchAff_ do
+    -- Exit if no initialize message within 30 seconds
+    void $ forkAff $ startupTimeout initializedRef
     db <- liftEffect $ PropIndex.mkStore
     reactPlugin <- liftEffect $ ReactPlugin.pluginWithDb db getPort
     let registry = Registry.mkRegistry [ reactPlugin, YogaPostgresPlugin.plugin ]
@@ -929,7 +933,15 @@ main = do
       when (old /= mPort) $ case mPort of
         Just p -> Stdio.logMessage $ "psc-ide port discovered: " <> show p
         Nothing -> Stdio.logMessage "psc-ide port file removed"
-    mainLoop stateRef
+    mainLoop initializedRef stateRef
+
+startupTimeout :: Ref Boolean -> Aff Unit
+startupTimeout initializedRef = do
+  Aff.delay (30.0 # Seconds # fromDuration)
+  initialized <- liftEffect $ Ref.read initializedRef
+  unless initialized $ liftEffect do
+    Stdio.logMessage "No initialize message received within 30s, exiting"
+    Process.exit' 1
 
 monitorParentProcess :: Int -> Aff Unit
 monitorParentProcess pid = do
