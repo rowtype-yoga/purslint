@@ -1,6 +1,3 @@
-// LSP stdio FFI for JavaScript
-import * as fs from "fs";
-
 // PureScript Maybe representation
 const mkJust = (x) => ({ tag: 1, _1: x, value0: x });
 const mkNothing = { tag: 0 };
@@ -9,7 +6,6 @@ const mkNothing = { tag: 0 };
 let buffer = Buffer.alloc(0);
 let messageQueue = [];
 let waitingCallback = null;
-let isEOF = false;
 
 // Try to parse a complete LSP message from buffer
 function tryParseMessage() {
@@ -62,13 +58,6 @@ export const subscribeMessageImpl = (callback) => () => {
       clearImmediate(timer);
     };
   }
-  if (isEOF) {
-    const timer = setImmediate(() => callback(mkNothing)());
-    return () => {
-      clearImmediate(timer);
-    };
-  }
-
   // Store the callback for when data arrives
   waitingCallback = callback;
 
