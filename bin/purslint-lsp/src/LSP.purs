@@ -886,9 +886,9 @@ mkDisableRuleAction ruleId diagnostic =
     }
 
 -- | Main loop - event driven via Aff stdin reading
-mainLoop :: Ref Boolean -> Ref LSPState -> Aff Unit
-mainLoop initializedRef stateRef = do
-  msgStr <- Stdio.readMessage
+mainLoop :: (Aff (Maybe String)) -> Ref Boolean -> Ref LSPState -> Aff Unit
+mainLoop readMessage initializedRef stateRef = do
+  msgStr <- readMessage
   case msgStr of
     Nothing -> liftEffect do
       Stdio.logMessage "No message, exiting"
@@ -897,7 +897,7 @@ mainLoop initializedRef stateRef = do
       case Stdio.parseJSON str of
         Nothing -> do
           liftEffect $ Stdio.logMessage "Failed to parse message"
-          mainLoop initializedRef stateRef
+          mainLoop readMessage initializedRef stateRef
         Just msg -> do
           let method = fromMaybe "" (getField "method" msg)
           let reqId = fromMaybe 0 (getFieldInt "id" msg)
@@ -913,7 +913,7 @@ mainLoop initializedRef stateRef = do
           if method == "exit" then liftEffect do
             Stdio.logMessage "purslint-lsp exiting"
             Process.exit' 0
-          else mainLoop initializedRef stateRef
+          else mainLoop readMessage initializedRef stateRef
 
 exitOnSignal :: String -> Effect Unit
 exitOnSignal signal = Process.process # EventEmitter.on_ (Process.mkSignalH' signal) do
@@ -933,6 +933,7 @@ main = do
   exitOnSignal "SIGTERM"
   exitOnSignal "SIGINT"
   exitOnStdinClose
+  { readMessage } <- Stdio.mkStdinReader
   portRef <- Ref.new (Nothing :: Maybe Int)
   lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
   initializedRef <- Ref.new false
@@ -950,7 +951,7 @@ main = do
       when (old /= mPort) $ case mPort of
         Just p -> Stdio.logMessage $ "psc-ide port discovered: " <> show p
         Nothing -> Stdio.logMessage "psc-ide port file removed"
-    mainLoop initializedRef stateRef
+    mainLoop readMessage initializedRef stateRef
 
 startupTimeout :: Ref Boolean -> Aff Unit
 startupTimeout initializedRef = do
