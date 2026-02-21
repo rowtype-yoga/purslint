@@ -1,0 +1,4 @@
+source: "module Test where\nfoo = div\n  { "
+cursor: line 2, char 4
+
+identifier: (no identifier)

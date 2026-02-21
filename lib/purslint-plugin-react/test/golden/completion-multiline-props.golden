@@ -1,0 +1,11 @@
+source: "module Test where\nfoo = div\n  { "
+cursor: line 2, char 4
+
+- label: className
+  kind: Field
+  detail: (Just "String")
+  insertText: (Just "className: ")
+- label: style
+  kind: Field
+  detail: (Just "CSS")
+  insertText: (Just "style: ")

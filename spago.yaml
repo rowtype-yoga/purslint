@@ -2,6 +2,8 @@ workspace:
   packageSet:
     registry: 71.0.0
   extraPackages:
+    golden-test:
+      path: ../purescript-golden-test
     yoga-json:
       path: ../purescript-yoga-json
     node-execa:

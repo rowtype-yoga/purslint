@@ -21,4 +21,11 @@ package:
     - exceptions
   test:
     main: Test.PluginReact
-    dependencies: []
+    dependencies:
+      - golden-test
+      - node-fs
+      - node-path
+      - node-process
+      - node-buffer
+      - refs
+      - ordered-collections

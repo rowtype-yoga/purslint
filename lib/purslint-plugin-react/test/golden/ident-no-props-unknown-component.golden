@@ -1,0 +1,4 @@
+source: "foo = unknownThing { "
+cursor: line 0, char 21
+
+identifier: unknownThing

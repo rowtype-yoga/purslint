@@ -1,0 +1,9 @@
+source: "module Test where\nfoo = div\n  { "
+cursor: line 2, char 4
+
+position: FieldName
+functionName: (Just "div")
+fieldName: Nothing
+argIndex: 0
+isPiped: false
+parentContext: { functionName: (Just "div"), argIndex: 0 }

@@ -1,0 +1,9 @@
+source: "foo = span { "
+cursor: line 0, char 13
+
+position: FieldName
+functionName: (Just "span")
+fieldName: Nothing
+argIndex: 0
+isPiped: false
+parentContext: { functionName: (Just "span"), argIndex: 0 }

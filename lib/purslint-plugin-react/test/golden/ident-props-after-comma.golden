@@ -1,0 +1,4 @@
+source: "foo = button { className: \"x\", "
+cursor: line 0, char 31
+
+identifier: button

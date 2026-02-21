@@ -1,0 +1,15 @@
+source: "foo = button { "
+cursor: line 0, char 15
+
+- label: className
+  kind: Field
+  detail: (Just "String")
+  insertText: (Just "className: ")
+- label: disabled
+  kind: Field
+  detail: (Just "Boolean")
+  insertText: (Just "disabled: ")
+- label: onClick
+  kind: Field
+  detail: (Just "EffectFn1 SyntheticEvent Unit")
+  insertText: (Just "onClick: ")

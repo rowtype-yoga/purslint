@@ -1,5 +1,6 @@
 module Purslint.Plugin.React.Completion
   ( propsCompletionProvider
+  , extractIdentifierBeforeCursor
   ) where
 
 import Prelude
@@ -25,15 +26,21 @@ propsCompletionProvider db getPort =
       let ctx = CursorContext.analyzeContext content line char
       case ctx.position of
         CursorContext.FieldName ->
-          case extractIdentifierBeforeCursor content line char of
+          let identifier = resolveIdentifier ctx content line char
+          in case identifier of
             Nothing -> pure []
-            Just identifier -> do
-              fields <- liftEffect $ PropIndex.lookupProps db identifier
+            Just ident -> do
+              fields <- liftEffect $ PropIndex.lookupProps db ident
               case fields of
-                [] -> onDemandRecordCompletion getPort identifier
+                [] -> onDemandRecordCompletion getPort ident
                 _ -> pure $ map fieldToCompletion fields
         _ -> pure []
   }
+  where
+  resolveIdentifier ctx content line char =
+    case ctx.parentContext >>= _.functionName of
+      Just name -> Just name
+      Nothing -> extractIdentifierBeforeCursor content line char
 
 onDemandRecordCompletion :: Effect (Maybe Int) -> String -> Aff (Array CompletionItem)
 onDemandRecordCompletion getPort identifier = do

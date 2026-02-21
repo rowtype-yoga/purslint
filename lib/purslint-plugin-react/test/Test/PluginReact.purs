@@ -3,13 +3,22 @@ module Test.PluginReact where
 import Prelude
 import Data.Array as Array
 import Data.Either (Either(..))
+import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String as String
 import Effect (Effect)
+import Effect.Aff (Aff, launchAff_)
+import Effect.Class (liftEffect)
 import Effect.Class.Console (log)
-import Purslint.Plugin.React.CursorContext as CursorContext
-import Purslint.Plugin.React.SignatureHelp as SignatureHelp
+import Effect.Ref as Ref
+import Purslint.LSP.Types (CompletionItemKind(..), CompletionProvider)
+import Purslint.Plugin.React.Completion as Completion
 import Purslint.Plugin.React.Components as Components
+import Purslint.Plugin.React.CursorContext as CursorContext
+import Purslint.Plugin.React.PropIndex as PropIndex
+import Purslint.Plugin.React.SignatureHelp as SignatureHelp
 import Purslint.Plugin.React.TypeParser as TypeParser
+import Test.Golden (GoldenResult(..), checkGolden, writeDiffReport)
 
 type TestResult = { passed :: Boolean, name :: String, message :: String }
 
@@ -55,7 +64,6 @@ main = do
   let
     results = cursorContextTests
       <> signatureHelpTests
-
       <> componentsTests
       <> typeParserTests
 
@@ -64,11 +72,26 @@ main = do
   let failures = Array.filter (not <<< _.passed) results
 
   when (Array.length failures > 0) do
-    log "FAILURES:"
     for_ failures (\r -> log ("  ✗ " <> r.name <> ": " <> r.message))
     log ""
 
   log $ "Tests: " <> show passed <> "/" <> show total <> " passed"
+
+  log "\nRunning golden tests...\n"
+  launchAff_ do
+    goldenResults <- runGoldenTests
+    let goldenPassed = Array.length $ Array.filter _.passed goldenResults
+    let goldenTotal = Array.length goldenResults
+    let goldenFailures = Array.filter (not <<< _.passed) goldenResults
+
+    when (Array.length goldenFailures > 0) do
+      liftEffect $ for_ goldenFailures (\r -> log ("  ✗ " <> r.name <> ": " <> r.message))
+
+    log $ "Golden tests: " <> show goldenPassed <> "/" <> show goldenTotal <> " passed"
+
+    let allPassed = Array.length failures == 0 && Array.length goldenFailures == 0
+    when (not allPassed) do
+      liftEffect exitFailure
 
   where
 
@@ -266,7 +289,6 @@ main = do
         (Just "span")
         (CursorContext.analyzeContext "foo = span { x: 1 } ys " 0 23).functionName
     -- Signature help session: typing progression through span { onClick: handler }
-    -- Each step represents the cursor position as the user types
     , assertEq "session: span | - FunctionArg"
         CursorContext.FunctionArg
         (CursorContext.analyzeContext "foo = span " 0 11).position
@@ -412,3 +434,230 @@ main = do
     , assertEq "matchesLastParam JSX" true (TypeParser.matchesLastParam "JSX" "Record r \x2192 JSX \x2192 JSX")
     , assertEq "matchesLastParam no match" false (TypeParser.matchesLastParam "JSX" "String \x2192 Int")
     ]
+
+-- ============================================================================
+-- Golden Tests
+-- ============================================================================
+
+goldenDir :: String
+goldenDir = "lib/purslint-plugin-react/test/golden"
+
+diffDir :: String
+diffDir = "lib/purslint-plugin-react/test/diffs"
+
+goldenCheck :: String -> String -> TestResult
+goldenCheck _ _ = ok "placeholder"
+
+serializeContext :: CursorContext.ContextResult -> String
+serializeContext ctx = String.joinWith "\n"
+  [ "position: " <> show ctx.position
+  , "functionName: " <> show ctx.functionName
+  , "fieldName: " <> show ctx.fieldName
+  , "argIndex: " <> show ctx.argIndex
+  , "isPiped: " <> show ctx.isPiped
+  , "parentContext: " <> case ctx.parentContext of
+      Nothing -> "Nothing"
+      Just p -> "{ functionName: " <> show p.functionName <> ", argIndex: " <> show p.argIndex <> " }"
+  ]
+
+serializeCompletions :: Array { label :: String, kind :: String, detail :: Maybe String, insertText :: Maybe String } -> String
+serializeCompletions items =
+  if Array.length items == 0 then "(no completions)"
+  else String.joinWith "\n" $ map serializeItem items
+  where
+  serializeItem item = String.joinWith "\n"
+    [ "- label: " <> item.label
+    , "  kind: " <> item.kind
+    , "  detail: " <> show item.detail
+    , "  insertText: " <> show item.insertText
+    ]
+
+serializeIdentifier :: Maybe String -> String
+serializeIdentifier = case _ of
+  Nothing -> "(no identifier)"
+  Just id -> id
+
+type CompletionScenario =
+  { name :: String
+  , source :: String
+  , line :: Int
+  , char :: Int
+  , propsToCache :: Array { identifier :: String, fields :: Array { field_name :: String, field_type :: String } }
+  }
+
+completionScenarios :: Array CompletionScenario
+completionScenarios =
+  [ { name: "props-after-brace"
+    , source: "foo = button { "
+    , line: 0
+    , char: 15
+    , propsToCache:
+        [ { identifier: "button"
+          , fields:
+              [ { field_name: "className", field_type: "String" }
+              , { field_name: "disabled", field_type: "Boolean" }
+              , { field_name: "onClick", field_type: "EffectFn1 SyntheticEvent Unit" }
+              ]
+          }
+        ]
+    }
+  , { name: "props-after-comma"
+    , source: "foo = button { className: \"x\", "
+    , line: 0
+    , char: 31
+    , propsToCache:
+        [ { identifier: "button"
+          , fields:
+              [ { field_name: "className", field_type: "String" }
+              , { field_name: "disabled", field_type: "Boolean" }
+              , { field_name: "onClick", field_type: "EffectFn1 SyntheticEvent Unit" }
+              ]
+          }
+        ]
+    }
+  , { name: "no-props-unknown-component"
+    , source: "foo = unknownThing { "
+    , line: 0
+    , char: 21
+    , propsToCache: []
+    }
+  , { name: "no-completions-in-field-value"
+    , source: "foo = button { className: "
+    , line: 0
+    , char: 26
+    , propsToCache:
+        [ { identifier: "button"
+          , fields: [ { field_name: "className", field_type: "String" } ]
+          }
+        ]
+    }
+  , { name: "multiline-props"
+    , source: "module Test where\nfoo = div\n  { "
+    , line: 2
+    , char: 4
+    , propsToCache:
+        [ { identifier: "div"
+          , fields:
+              [ { field_name: "className", field_type: "String" }
+              , { field_name: "style", field_type: "CSS" }
+              ]
+          }
+        ]
+    }
+  , { name: "identifier-extraction"
+    , source: "foo = span { "
+    , line: 0
+    , char: 13
+    , propsToCache:
+        [ { identifier: "span"
+          , fields: [ { field_name: "className", field_type: "String" } ]
+          }
+        ]
+    }
+  ]
+
+runGoldenTests :: Aff (Array TestResult)
+runGoldenTests = do
+  let dirs = { goldenDir, diffDir }
+
+  -- Golden tests for cursor context analysis
+  contextResults <- Array.foldRecM
+    ( \acc scenario -> do
+        let ctx = CursorContext.analyzeContext scenario.source scenario.line scenario.char
+        let actual = "source: " <> show scenario.source <> "\ncursor: line " <> show scenario.line <> ", char " <> show scenario.char <> "\n\n" <> serializeContext ctx
+        result <- goldenCheckAff dirs ("context-" <> scenario.name) actual
+        pure $ Array.snoc acc result
+    )
+    []
+    completionScenarios
+
+  -- Golden tests for identifier extraction
+  identResults <- Array.foldRecM
+    ( \acc scenario -> do
+        let ident = Completion.extractIdentifierBeforeCursor scenario.source scenario.line scenario.char
+        let actual = "source: " <> show scenario.source <> "\ncursor: line " <> show scenario.line <> ", char " <> show scenario.char <> "\n\nidentifier: " <> serializeIdentifier ident
+        result <- goldenCheckAff dirs ("ident-" <> scenario.name) actual
+        pure $ Array.snoc acc result
+    )
+    []
+    completionScenarios
+
+  -- Golden tests for completion output with cached props
+  completionResults <- Array.foldRecM
+    ( \acc scenario -> do
+        propsRef <- liftEffect $ Ref.new Map.empty
+        -- Populate the props cache
+        liftEffect $ Array.foldRecM
+          ( \_ entry ->
+              Ref.modify_ (Map.insert entry.identifier entry.fields) propsRef
+          )
+          unit
+          scenario.propsToCache
+
+        let provider = mockCompletionProvider propsRef
+        items <- provider.provide scenario.source scenario.line scenario.char
+        let
+          serialized = items # map \item ->
+            { label: item.label
+            , kind: showKind item.kind
+            , detail: item.detail
+            , insertText: item.insertText
+            }
+        let actual = "source: " <> show scenario.source <> "\ncursor: line " <> show scenario.line <> ", char " <> show scenario.char <> "\n\n" <> serializeCompletions serialized
+        result <- goldenCheckAff dirs ("completion-" <> scenario.name) actual
+        pure $ Array.snoc acc result
+    )
+    []
+    completionScenarios
+
+  pure $ contextResults <> identResults <> completionResults
+
+  where
+  showKind = case _ of
+    CompletionField -> "Field"
+    CompletionFunction -> "Function"
+    CompletionVariable -> "Variable"
+    CompletionKeyword -> "Keyword"
+
+goldenCheckAff :: { goldenDir :: String, diffDir :: String } -> String -> String -> Aff TestResult
+goldenCheckAff { goldenDir: gd, diffDir: dd } name actual = do
+  result <- checkGolden { goldenDir: gd, testName: name, actual }
+  case result of
+    GoldenMatch -> pure $ ok ("golden: " <> name)
+    GoldenNew { goldenPath } -> pure $ fail ("golden: " <> name) ("No golden file at " <> goldenPath <> ", run with UPDATE_GOLDEN=1")
+    GoldenMismatch r -> do
+      void $ writeDiffReport { outputDir: dd, testName: name, expected: r.expected, actual: r.actual }
+      pure $ fail ("golden: " <> name) ("Mismatch - expected:\n" <> r.expected <> "\n\nactual:\n" <> r.actual)
+
+foreign import exitFailure :: Effect Unit
+
+-- A completion provider that uses an in-memory Ref instead of PropsStore+SQLite
+mockCompletionProvider :: Ref.Ref (Map.Map String (Array PropIndex.PropRow)) -> CompletionProvider
+mockCompletionProvider propsRef =
+  { triggerCharacters: [ "{", "," ]
+  , provide: \content line char -> do
+      let ctx = CursorContext.analyzeContext content line char
+      case ctx.position of
+        CursorContext.FieldName ->
+          let
+            identifier = case ctx.parentContext >>= _.functionName of
+              Just name -> Just name
+              Nothing -> Completion.extractIdentifierBeforeCursor content line char
+          in case identifier of
+            Nothing -> pure []
+            Just ident -> do
+              fields <- liftEffect $ Ref.read propsRef <#> \m ->
+                case Map.lookup ident m of
+                  Nothing -> []
+                  Just fs -> fs
+              pure $ map fieldToCompletion fields
+        _ -> pure []
+  }
+  where
+  fieldToCompletion field =
+    { label: field.field_name
+    , kind: CompletionField
+    , detail: Just field.field_type
+    , documentation: Nothing
+    , insertText: Just (field.field_name <> ": ")
+    }

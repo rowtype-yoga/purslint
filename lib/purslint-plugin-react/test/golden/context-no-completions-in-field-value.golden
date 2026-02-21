@@ -1,0 +1,9 @@
+source: "foo = button { className: "
+cursor: line 0, char 26
+
+position: FieldValue
+functionName: (Just "button")
+fieldName: (Just "className")
+argIndex: 0
+isPiped: false
+parentContext: { functionName: (Just "button"), argIndex: 0 }

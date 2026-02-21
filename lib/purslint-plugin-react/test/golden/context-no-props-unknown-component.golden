@@ -1,0 +1,9 @@
+source: "foo = unknownThing { "
+cursor: line 0, char 21
+
+position: FieldName
+functionName: (Just "unknownThing")
+fieldName: Nothing
+argIndex: 0
+isPiped: false
+parentContext: { functionName: (Just "unknownThing"), argIndex: 0 }
