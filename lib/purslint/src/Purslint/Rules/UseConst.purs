@@ -74,7 +74,7 @@ useConstRule = mkRule (RuleId "UseConst") run
                   { ruleId: RuleId "UseConst"
                   , message: WarningMessage "Lambda ignores its argument"
                   , range: rangeOf expr
-                  , severity: Hint
+                  , severity: Refactor
                   , suggestion: Just $ Suggestion
                       { replacement: ReplacementText replacement
                       , description: SuggestionDescription "\\_ -> y can be simplified to const y"
