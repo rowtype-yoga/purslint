@@ -923,6 +923,7 @@ exitOnSignal signal = Process.process # EventEmitter.on_ (Process.mkSignalH' sig
 exitOnStdinClose :: Effect Unit
 exitOnStdinClose = do
   let exit = Process.exit' 0
+  Process.stdin # EventEmitter.on_ Stream.endH exit
   Process.stdin # EventEmitter.on_ Stream.closeH exit
   Process.stdin # EventEmitter.on_ Stream.errorH \_ -> exit
 

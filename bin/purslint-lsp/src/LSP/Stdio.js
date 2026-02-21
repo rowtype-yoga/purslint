@@ -50,14 +50,6 @@ process.stdin.on("data", (chunk) => {
   }
 });
 
-process.stdin.on("end", () => {
-  isEOF = true;
-  if (waitingCallback) {
-    const cb = waitingCallback;
-    waitingCallback = null;
-    cb(mkNothing)();
-  }
-});
 
 // subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect (Effect Unit)
 // Register a callback for the next message, returns cancellation token
