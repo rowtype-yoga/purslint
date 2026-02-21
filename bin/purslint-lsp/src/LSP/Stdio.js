@@ -5,16 +5,6 @@ import * as fs from "fs";
 const mkJust = (x) => ({ tag: 1, _1: x, value0: x });
 const mkNothing = { tag: 0 };
 
-// Exit cleanly on signals to prevent orphaned processes
-process.on("SIGTERM", () => {
-  process.stderr.write("[purslint-lsp] Received SIGTERM, exiting\n");
-  process.exit(0);
-});
-process.on("SIGINT", () => {
-  process.stderr.write("[purslint-lsp] Received SIGINT, exiting\n");
-  process.exit(0);
-});
-
 // Buffer for reading LSP messages (bytes, not strings)
 let buffer = Buffer.alloc(0);
 let messageQueue = [];
@@ -67,11 +57,6 @@ process.stdin.on("end", () => {
     waitingCallback = null;
     cb(mkNothing)();
   }
-  // Safety net: force exit if main loop doesn't handle EOF within 2s
-  setTimeout(() => {
-    process.stderr.write("[purslint-lsp] stdin closed, forcing exit\n");
-    process.exit(0);
-  }, 2000).unref();
 });
 
 // subscribeMessageImpl :: (Maybe String -> Effect Unit) -> Effect (Effect Unit)
@@ -128,3 +113,4 @@ export const parseJSON = (str) => {
 export const stringifyJSON = (obj) => {
   return JSON.stringify(obj);
 };
+

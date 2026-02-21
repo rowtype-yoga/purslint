@@ -28,3 +28,4 @@ foreign import parseJSON :: String -> Maybe Foreign
 
 -- | Stringify Foreign to JSON
 foreign import stringifyJSON :: Foreign -> String
+

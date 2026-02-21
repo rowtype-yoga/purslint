@@ -112,7 +112,9 @@ import Purslint.Plugin.React.Indexer as Indexer
 import Data.Posix (Pid(..))
 import Effect.Aff (Aff, Fiber, launchAff_, try, forkAff, killFiber)
 import Effect.Exception as Exception
+import Node.EventEmitter as EventEmitter
 import Node.Process as Process
+import Node.Stream as Stream
 import Effect.Aff as Aff
 import Effect.Exception (error)
 import Data.Time.Duration (Milliseconds(..), Seconds(..), fromDuration)
@@ -913,9 +915,23 @@ mainLoop initializedRef stateRef = do
             Process.exit' 0
           else mainLoop initializedRef stateRef
 
+exitOnSignal :: String -> Effect Unit
+exitOnSignal signal = Process.process # EventEmitter.on_ (Process.mkSignalH' signal) do
+  Stdio.logMessage $ "Received " <> signal <> ", exiting"
+  Process.exit' 0
+
+exitOnStdinClose :: Effect Unit
+exitOnStdinClose = do
+  let exit = Process.exit' 0
+  Process.stdin # EventEmitter.on_ Stream.closeH exit
+  Process.stdin # EventEmitter.on_ Stream.errorH \_ -> exit
+
 main :: Effect Unit
 main = do
   Stdio.logMessage "purslint-lsp starting..."
+  exitOnSignal "SIGTERM"
+  exitOnSignal "SIGINT"
+  exitOnStdinClose
   portRef <- Ref.new (Nothing :: Maybe Int)
   lintFiberRef <- Ref.new (Nothing :: Maybe (Fiber Unit))
   initializedRef <- Ref.new false
