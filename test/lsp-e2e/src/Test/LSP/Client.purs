@@ -5,12 +5,13 @@ module Test.LSP.Client
   , request
   , notify
   , waitForNotification
+  , waitForDiagnostics
   ) where
 
 import Prelude
 import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Time.Duration (Milliseconds(..))
 import Effect (Effect)
@@ -111,12 +112,21 @@ stopLSP client = do
   client.kill
 
 waitForNotification :: LSPClient -> String -> Aff (Maybe Foreign)
-waitForNotification client method = poll 30
+waitForNotification client method = waitForNotificationWhere client method (const true)
+
+-- | The next diagnostics the server publishes for this document: earlier tests leave the
+-- | diagnostics of their own documents in the queue.
+waitForDiagnostics :: LSPClient -> String -> Aff (Maybe Foreign)
+waitForDiagnostics client uri = waitForNotificationWhere client "textDocument/publishDiagnostics" \params ->
+  getFieldStr "uri" params == Just uri
+
+waitForNotificationWhere :: LSPClient -> String -> (Foreign -> Boolean) -> Aff (Maybe Foreign)
+waitForNotificationWhere client method wanted = poll 30
   where
   poll n = do
     result <- liftEffect do
       queue <- Ref.read client.notifications
-      let idx = Array.findIndex (\msg -> getFieldStr "method" msg == Just method) queue
+      let idx = Array.findIndex (\msg -> getFieldStr "method" msg == Just method && maybe false wanted (getFieldObj "params" msg)) queue
       case idx of
         Nothing -> pure Nothing
         Just i -> case Array.index queue i of
@@ -131,15 +141,15 @@ waitForNotification client method = poll 30
         delay (Milliseconds 100.0)
         poll (n - 1)
 
-  getFieldStr :: String -> Foreign -> Maybe String
-  getFieldStr key obj =
-    if hasKeyImpl key obj then Just (unsafeCoerce (getKeyImpl key obj))
-    else Nothing
+getFieldStr :: String -> Foreign -> Maybe String
+getFieldStr key obj =
+  if hasKeyImpl key obj then Just (unsafeCoerce (getKeyImpl key obj))
+  else Nothing
 
-  getFieldObj :: String -> Foreign -> Maybe Foreign
-  getFieldObj key obj =
-    if hasKeyImpl key obj then Just (getKeyImpl key obj)
-    else Nothing
+getFieldObj :: String -> Foreign -> Maybe Foreign
+getFieldObj key obj =
+  if hasKeyImpl key obj then Just (getKeyImpl key obj)
+  else Nothing
 
 -- FFI
 

@@ -16,7 +16,7 @@ import Effect.Ref as Ref
 import Foreign (Foreign)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync as FS
-import Test.LSP.Client (LSPClient, startLSP, request, notify, waitForNotification)
+import Test.LSP.Client (LSPClient, startLSP, request, notify, waitForNotification, waitForDiagnostics)
 import Test.LSP.TCP (queryTcp)
 import Node.Library.Execa (execa)
 import Unsafe.Coerce (unsafeCoerce)
@@ -186,7 +186,7 @@ main = launchAff_ do
   -- Load modules
   log "Loading psc-ide modules..."
   loadResp <- queryTcp pscIdePort "{\"command\":\"load\",\"params\":{\"modules\":[],\"dependencies\":[]}}"
-  assert "psc-ide load succeeded" (String.contains (String.Pattern "success") loadResp)
+  assert ("psc-ide should load the modules, but answered: " <> loadResp) (String.contains (String.Pattern "success") loadResp)
 
   -- Start LSP
   log "Starting LSP...\n"
@@ -335,7 +335,7 @@ main = launchAff_ do
           , text: "module Diag where\nimport Prelude\nx = map identity [1, 2, 3]\n"
           }
       }
-    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    mParams <- waitForDiagnostics client "file:///test/Diag.purs"
     case mParams of
       Nothing -> throwErr "No diagnostics received"
       Just params -> do
@@ -360,7 +360,7 @@ main = launchAff_ do
           , text: "module Multi where\nimport Prelude\na = map identity [1]\nb = if true then true else false\n"
           }
       }
-    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    mParams <- waitForDiagnostics client "file:///test/Multi.purs"
     case mParams of
       Nothing -> throwErr "No diagnostics received"
       Just params -> do
@@ -376,7 +376,7 @@ main = launchAff_ do
           , text: "module Clean where\nimport Prelude\nx :: Int\nx = 42\n"
           }
       }
-    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    mParams <- waitForDiagnostics client "file:///test/Clean.purs"
     case mParams of
       Nothing -> throwErr "No diagnostics received"
       Just params -> do
@@ -388,7 +388,7 @@ main = launchAff_ do
       { textDocument: { uri: "file:///test/Clean.purs", version: 2 }
       , contentChanges: [ { text: "module Clean where\nimport Prelude\nx = map identity [1]\n" } ]
       }
-    mParams <- waitForNotification client "textDocument/publishDiagnostics"
+    mParams <- waitForDiagnostics client "file:///test/Clean.purs"
     case mParams of
       Nothing -> throwErr "No diagnostics received"
       Just params -> do

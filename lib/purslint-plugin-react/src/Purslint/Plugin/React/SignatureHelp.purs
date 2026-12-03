@@ -48,16 +48,18 @@ functionSignatureHelpProvider db getPort = do
         let ctx = CursorContext.analyzeContext content line char
         log $ "fnSigHelp: position=" <> show ctx.position <> " functionName=" <> show ctx.functionName <> " argIndex=" <> show ctx.argIndex
         let
+          -- Inside a record argument, while typing a field's name or value, the function the
+          -- record goes to keeps its signature on screen.
           lookupName = case ctx.position of
             CursorContext.FunctionArg -> ctx.functionName
-            CursorContext.FieldName -> Nothing
+            CursorContext.FieldName -> ctx.parentContext >>= _.functionName
             CursorContext.FieldValue -> ctx.parentContext >>= _.functionName
             _ -> Nothing
           effectiveCtx = case ctx.position of
-            CursorContext.FieldValue -> case ctx.parentContext of
+            CursorContext.FunctionArg -> ctx
+            _ -> case ctx.parentContext of
               Just parent -> ctx { functionName = parent.functionName, argIndex = parent.argIndex, position = CursorContext.FunctionArg }
               Nothing -> ctx
-            _ -> ctx
         case lookupName of
           Nothing -> pure Nothing
           Just name -> do
@@ -69,7 +71,10 @@ functionSignatureHelpProvider db getPort = do
               Just p -> case ctx.position of
                 CursorContext.FieldValue | Just fieldName <- ctx.fieldName -> do
                   log $ "fnSigHelp: FieldValue for field " <> fieldName <> " of " <> name
-                  fieldTypeSigHelp p content name fieldName
+                  fieldHelp <- fieldTypeSigHelp p content name fieldName
+                  case fieldHelp of
+                    Just _ -> pure fieldHelp
+                    Nothing -> queryAndBuild db resolvedFieldsCache p content name effectiveCtx
                 _ -> do
                   primary <- queryAndBuild db resolvedFieldsCache p content name effectiveCtx
                   case primary of

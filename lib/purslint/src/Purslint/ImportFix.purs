@@ -1,5 +1,5 @@
 -- | Adding the imports a fix needs, after the fixes themselves are applied.
-module Purslint.ImportFix (addMissingImports) where
+module Purslint.ImportFix (addMissingImports, importInsertion) where
 
 import Prelude
 
@@ -17,12 +17,19 @@ import PureScript.CST.Types (Ident(..), Import(..), ImportDecl(..), Module(..), 
 -- | after the last import. An item counts as visible when its module is imported openly or
 -- | with that item, or when any import already brings in a name like it.
 addMissingImports :: Array RequiredImport -> String -> String
-addMissingImports required source = case parseModule source of
+addMissingImports required source = case importInsertion required source of
+  Just { afterLine, lines } -> insertAfter afterLine lines source
+  Nothing -> source
+
+-- | The import lines `addMissingImports` would add, and the line they go after: what an
+-- | editor needs to send the imports as an edit of their own.
+importInsertion :: Array RequiredImport -> String -> Maybe { afterLine :: Int, lines :: Array String }
+importInsertion required source = case parseModule source of
   ParseSucceeded (Module { header: ModuleHeader header }) -> do
     let missing = Array.nub (Array.filter (not <<< visible header.imports) required)
-    if Array.null missing then source
-    else insertAfter (lastImportLine header) (importLines missing) source
-  _ -> source
+    if Array.null missing then Nothing
+    else Just { afterLine: lastImportLine header, lines: importLines missing }
+  _ -> Nothing
   where
   lastImportLine header = case Array.last header.imports of
     Just decl -> (rangeOf decl).end.line

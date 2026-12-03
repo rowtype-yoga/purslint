@@ -5,10 +5,12 @@ module Purslint.LSP
 import Prelude
 
 import Data.Array as Array
+import Purslint.ImportFix (importInsertion)
 import Data.Either (Either(..), isRight)
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String as String
 import Data.Newtype (unwrap)
 import Effect (Effect)
 import Effect.Ref (Ref)
@@ -98,7 +100,7 @@ import Purslint.Rules.FlattenCase (flattenCaseRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
 import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Runner (runRules)
-import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), Severity(..), SourceCode(..), Suggestion(..))
+import Purslint.Types (LintResult(..), LintWarning(..), RequiredImport, RuleId(..), Severity(..), SourceCode(..), Suggestion(..))
 import Unsafe.Coerce (unsafeCoerce)
 import Yoga.JSON as JSON
 import Purslint.Plugin.React.PropIndex as PropIndex
@@ -228,8 +230,8 @@ safeAff fallback action = launchAff_ do
     Right _ -> pure unit
 
 -- | Convert lint warning to LSP diagnostic (with fix data embedded)
-warningToDiagnostic :: LintWarning -> Foreign
-warningToDiagnostic (LintWarning w) =
+warningToDiagnostic :: String -> LintWarning -> Foreign
+warningToDiagnostic content (LintWarning w) =
   let
     range =
       { start: { line: w.range.start.line, character: w.range.start.column }
@@ -254,8 +256,20 @@ warningToDiagnostic (LintWarning w) =
             , replacement: unwrap sug.replacement
             , description: unwrap sug.description
             , ruleId: unwrap w.ruleId
+            , importEdits: importEdits content sug.requiredImports
             }
         }
+
+-- | The imports a fix needs, as an edit that adds them after the last import. LSP applies
+-- | every edit of a change against the original text, so it can go along with the fix's own.
+importEdits :: String -> Array RequiredImport -> Array { range :: { start :: { line :: Int, character :: Int }, end :: { line :: Int, character :: Int } }, newText :: String }
+importEdits content required = case importInsertion required content of
+  Just { afterLine, lines } ->
+    [ { range: { start: endOfLine afterLine, end: endOfLine afterLine }, newText: "\n" <> String.joinWith "\n" lines } ]
+  Nothing -> []
+  where
+  -- LSP clamps a character past the end of the line to the line's end
+  endOfLine line = { line, character: 100000 }
 
 severityToLSP :: Severity -> Int
 severityToLSP Error = 1
@@ -272,7 +286,7 @@ lintDocument reg config content =
     case runRules rules (SourceCode content) of
       Left _ -> []
       Right (LintResult result) ->
-        map warningToDiagnostic $ Array.filter (not <<< isRefactor) result.warnings
+        map (warningToDiagnostic content) $ Array.filter (not <<< isRefactor) result.warnings
   where
   isRefactor (LintWarning w) = w.severity == Refactor
 
@@ -774,7 +788,7 @@ getRefactorActions reg config uri maybeRange content =
             Nothing -> refactorWarnings
             Just range -> Array.filter (warningInRange range) refactorWarnings
         in
-          Array.mapMaybe (warningToRefactorAction uri) inRangeWarnings
+          Array.mapMaybe (warningToRefactorAction uri content) inRangeWarnings
   where
   isRefactor (LintWarning w) = w.severity == Refactor
 
@@ -786,19 +800,19 @@ getRefactorActions reg config uri maybeRange content =
     in
       w.range.start.line <= endLine && w.range.end.line >= startLine
 
-  warningToRefactorAction :: String -> LintWarning -> Maybe Foreign
-  warningToRefactorAction docUri (LintWarning w) = do
+  warningToRefactorAction :: String -> String -> LintWarning -> Maybe Foreign
+  warningToRefactorAction docUri text (LintWarning w) = do
     Suggestion sug <- w.suggestion
     let
       range =
         { start: { line: w.range.start.line, character: w.range.start.column }
         , end: { line: w.range.end.line, character: w.range.end.column }
         }
-    pure $ mkRefactorAction (unwrap sug.description) docUri range (unwrap sug.replacement)
+    pure $ mkRefactorAction (unwrap sug.description) docUri range (unwrap sug.replacement) (unsafeCoerce (importEdits text sug.requiredImports))
 
 -- | Create a refactor code action (no associated diagnostic)
-mkRefactorAction :: String -> String -> { start :: { line :: Int, character :: Int }, end :: { line :: Int, character :: Int } } -> String -> Foreign
-mkRefactorAction title uri range newText =
+mkRefactorAction :: String -> String -> { start :: { line :: Int, character :: Int }, end :: { line :: Int, character :: Int } } -> String -> Array Foreign -> Foreign
+mkRefactorAction title uri range newText extraEdits =
   unsafeCoerce
     { title: title
     , kind: "refactor.rewrite"
@@ -809,7 +823,7 @@ mkRefactorAction title uri range newText =
                   { uri: uri
                   , version: mkNull unit
                   }
-              , edits: [ { range: range, newText: newText } ]
+              , edits: [ unsafeCoerce { range: range, newText: newText } ] <> extraEdits
               }
             ]
         }
@@ -828,7 +842,7 @@ diagnosticToCodeActions uri diag =
             replacement <- getField "replacement" dataField
             description <- getField "description" dataField
             range <- getFieldObj "range" diag
-            pure $ mkCodeAction description uri range replacement diag
+            pure $ mkCodeAction description uri range replacement (fromMaybe [] (getFieldArr "importEdits" dataField)) diag
           else Nothing
 
         -- Try to create disable rule action
@@ -839,8 +853,8 @@ diagnosticToCodeActions uri diag =
         Array.catMaybes [ quickfixAction, disableAction ]
 
 -- | Create a code action with a workspace edit
-mkCodeAction :: String -> String -> Foreign -> String -> Foreign -> Foreign
-mkCodeAction title uri range newText diagnostic =
+mkCodeAction :: String -> String -> Foreign -> String -> Array Foreign -> Foreign -> Foreign
+mkCodeAction title uri range newText extraEdits diagnostic =
   unsafeCoerce
     { title: title
     , kind: "quickfix"
@@ -852,7 +866,7 @@ mkCodeAction title uri range newText diagnostic =
                   { uri: uri
                   , version: mkNull unit
                   }
-              , edits: [ { range: range, newText: newText } ]
+              , edits: [ unsafeCoerce { range: range, newText: newText } ] <> extraEdits
               }
             ]
         }
