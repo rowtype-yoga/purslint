@@ -10,7 +10,7 @@ import Data.String as String
 import Data.String.CodeUnits as StringCU
 import PureScript.CST.Types (SourceRange)
 import Purslint.Types (LintResult(..), LintWarning(..), ReplacementText(..), Suggestion(..))
-import Purslint.ImportFix (processImports)
+import Purslint.ImportFix (addMissingImports)
 
 -- | Extract text at a source range from source code
 extractRange :: String -> SourceRange -> String
@@ -69,47 +69,32 @@ replaceRange source range replacement = do
 applyFix :: String -> LintWarning -> Maybe String
 applyFix source (LintWarning w) = do
   Suggestion s <- w.suggestion
-  let replacement = s.replacement # un ReplacementText
-  let
-    { source: updatedSource, replacement: updatedReplacement, linesAdded } =
-      processImports source replacement s.requiredImports
-  let shiftedRange = shiftRange linesAdded w.range
-  Just $ replaceRange updatedSource shiftedRange updatedReplacement
+  Just $ addMissingImports s.requiredImports (replaceRange source w.range (un ReplacementText s.replacement))
 
--- | Apply all fixes to source code (in reverse order to preserve ranges)
--- | Skips overlapping fixes to avoid corruption
+-- | Apply all fixes to source code (in reverse order to preserve ranges), skipping
+-- | overlapping ones, then add the imports the applied fixes need.
 applyAllFixes :: String -> LintResult -> String
-applyAllFixes source (LintResult result) =
-  -- Sort warnings by range in reverse order (end of file first)
-  -- Then fold, tracking applied ranges to skip overlaps
-  _.source $ Array.foldl applyFixIfPossible { source, appliedRanges: [] } sortedWarnings
+applyAllFixes source (LintResult result) = addMissingImports applied.requiredImports applied.source
   where
+  applied = Array.foldl applyFixIfPossible { source, appliedRanges: [], requiredImports: [] } sortedWarnings
+
   sortedWarnings = result.warnings # Array.sortBy compareRangesReverse
 
   compareRangesReverse :: LintWarning -> LintWarning -> Ordering
   compareRangesReverse (LintWarning a) (LintWarning b) =
-    -- Compare in reverse: later positions first
     case compare b.range.start.line a.range.start.line of
       EQ -> compare b.range.start.column a.range.start.column
       other -> other
 
-  applyFixIfPossible :: { source :: String, appliedRanges :: Array SourceRange } -> LintWarning -> { source :: String, appliedRanges :: Array SourceRange }
   applyFixIfPossible acc (LintWarning w) =
-    -- Skip if this warning overlaps with any already-applied range
-    if Array.any (overlaps w.range) acc.appliedRanges then
-      acc
+    if Array.any (overlaps w.range) acc.appliedRanges then acc
     else case w.suggestion of
       Nothing -> acc
       Just (Suggestion s) ->
-        let
-          replacement = s.replacement # un ReplacementText
-          importResult = processImports acc.source replacement s.requiredImports
-          shiftedRange = shiftRange importResult.linesAdded w.range
-          updatedSource = replaceRange importResult.source shiftedRange importResult.replacement
-        in
-          { source: updatedSource
-          , appliedRanges: Array.cons shiftedRange acc.appliedRanges
-          }
+        { source: replaceRange acc.source w.range (un ReplacementText s.replacement)
+        , appliedRanges: Array.cons w.range acc.appliedRanges
+        , requiredImports: acc.requiredImports <> s.requiredImports
+        }
 
   -- Check if two ranges overlap
   overlaps :: SourceRange -> SourceRange -> Boolean
@@ -118,11 +103,3 @@ applyAllFixes source (LintResult result) =
     where
     aEndsBeforeB = a.end.line < b.start.line || (a.end.line == b.start.line && a.end.column <= b.start.column)
     bEndsBeforeA = b.end.line < a.start.line || (b.end.line == a.start.line && b.end.column <= a.start.column)
-
-shiftRange :: Int -> SourceRange -> SourceRange
-shiftRange lineDelta range =
-  if lineDelta == 0 then range
-  else
-    { start: range.start { line = range.start.line + lineDelta }
-    , end: range.end { line = range.end.line + lineDelta }
-    }

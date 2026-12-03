@@ -5,6 +5,7 @@ module Purslint.Layout
   , isLine
   , isComment
   , commentCount
+  , printArgument
   ) where
 
 import Prelude
@@ -17,7 +18,7 @@ import Data.String as String
 import PureScript.CST.Print (printToken)
 import PureScript.CST.Range (class TokensOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
-import PureScript.CST.Types (Comment(..), LineFeed(..), SourceToken)
+import PureScript.CST.Types (Comment(..), Expr(..), LineFeed(..), SourceToken)
 
 -- | Prints a node with its first token at the given column; see `printAt`.
 printNodeAt :: forall node. TokensOf node => Int -> node -> String
@@ -86,3 +87,22 @@ commentCount node = case Array.uncons (TokenList.toArray (tokensOf node)) of
   where
   leadingComments token = Array.length (Array.filter isComment token.leadingComments)
   trailingComments token = Array.length (Array.filter isComment token.trailingComments)
+
+-- | An expression written as a function argument: as is when it is atomic, otherwise in
+-- | parentheses, so that `f (g x)` doesn't become `f g x`.
+printArgument :: Expr Void -> String
+printArgument expr = if atomic then printNodeAt 0 expr else "(" <> printNodeAt 0 expr <> ")"
+  where
+  atomic = case expr of
+    ExprIdent _ -> true
+    ExprConstructor _ -> true
+    ExprBoolean _ _ -> true
+    ExprInt _ _ -> true
+    ExprNumber _ _ -> true
+    ExprString _ _ -> true
+    ExprChar _ _ -> true
+    ExprArray _ -> true
+    ExprRecord _ -> true
+    ExprParens _ -> true
+    ExprRecordAccessor _ -> true
+    _ -> false

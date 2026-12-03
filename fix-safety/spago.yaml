@@ -3,6 +3,7 @@ package:
   dependencies:
     - aff
     - arrays
+    - control
     - effect
     - either
     - foldable-traversable

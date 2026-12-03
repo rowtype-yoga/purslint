@@ -12,7 +12,7 @@ import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
 import Data.Monoid (power)
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Layout (printNodeAt)
+import Purslint.Layout (printArgument, printNodeAt)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
 
@@ -35,7 +35,7 @@ isPureUnit imports = case _ of
 -- | when the condition spans lines.
 applied :: String -> Expr Void -> Expr Void -> Expr Void -> Maybe String
 applied function ifExpr cond action =
-  if singleLine cond then Just (function <> " " <> argument cond <> " " <> lastArgument)
+  if singleLine cond then Just (function <> " " <> printArgument cond <> " " <> lastArgument)
   else Nothing
   where
   column = (rangeOf ifExpr).start.column
@@ -43,23 +43,7 @@ applied function ifExpr cond action =
   lastArgument = case action of
     ExprDo { statements } | not (singleLine action) ->
       "do" <> foldMap (\statement -> "\n" <> power " " (column + 2) <> printNodeAt (column + 2) statement) (NEA.toArray statements)
-    _ | singleLine action -> argument action
+    _ | singleLine action -> printArgument action
     _ -> "(" <> printNodeAt (column + 2) action <> ")"
-
-  argument expr = if atomic expr then printNodeAt 0 expr else "(" <> printNodeAt 0 expr <> ")"
-
-  atomic = case _ of
-    ExprIdent _ -> true
-    ExprConstructor _ -> true
-    ExprBoolean _ _ -> true
-    ExprInt _ _ -> true
-    ExprNumber _ _ -> true
-    ExprString _ _ -> true
-    ExprChar _ _ -> true
-    ExprArray _ -> true
-    ExprRecord _ -> true
-    ExprParens _ -> true
-    ExprRecordAccessor _ -> true
-    _ -> false
 
   singleLine expr = (rangeOf expr).start.line == (rangeOf expr).end.line

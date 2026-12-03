@@ -59,8 +59,6 @@ import Purslint.Rules.UseOn (useOnRule)
 import Purslint.Rules.UseFindMap (useFindMapRule)
 import Purslint.Rules.UseLastReverse (useLastReverseRule)
 import Purslint.Rules.RedundantReverse (redundantReverseRule)
-import Purslint.Rules.UseBreak (useBreakRule)
-import Purslint.Rules.UseSpan (useSpanRule)
 import Purslint.Rules.UseMinimumSort (useMinimumSortRule)
 import Purslint.Rules.UseBimap (useBimapRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
@@ -201,6 +199,8 @@ main = do
       <> useIsNothingTests
       <> useWhenTests
       <> useUnlessTests
+      <> useGuardMaybeTests
+      <> useMaybeMapTests
       <> redundantFlipTests
       <> useNotElemTests
       <> useMinMaxTests
@@ -236,8 +236,6 @@ main = do
       <> useFromJustTests
       <> useHeadTests
       <> useElemIndexTests
-      <> useBreakTests
-      <> useSpanTests
       <> useUnwrapTests
       <> redundantNegateTests
       <> redundantIdTests
@@ -952,6 +950,35 @@ useWhenTests =
 -- ============================================================================
 -- UseUnless Tests
 -- ============================================================================
+
+useGuardMaybeTests :: Array TestResult
+useGuardMaybeTests =
+  [ assertWarningCount "UseGuardMaybe: if c then Just x else Nothing" [ useGuardMaybeRule ]
+      (withPrelude "x c = if c then Just 1 else Nothing")
+      1
+  , assertSuggestion "UseGuardMaybe: parenthesises a compound condition" [ useGuardMaybeRule ]
+      (withPrelude "x a b = if a && b then Just 1 else Nothing")
+      "guard (a && b) $> 1"
+  , assertFix "UseGuardMaybe: imports guard when the module lacks it" [ useGuardMaybeRule ]
+      "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..))\n\nx c = if c then Just 1 else Nothing"
+      "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..))\nimport Control.Alternative (guard)\n\nx c = guard c $> 1"
+  , assertWarningCount "UseGuardMaybe: sees Just and Nothing imported via Maybe(..)" [ useGuardMaybeRule ]
+      "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..))\n\nx c = if c then Just 1 else Nothing"
+      1
+  ]
+
+useMaybeMapTests :: Array TestResult
+useMaybeMapTests =
+  [ assertSuggestion "UseMaybeMap: maybe Nothing (Just <<< f)" [ useMaybeMapRule ]
+      (withPrelude "x f m = maybe Nothing (Just <<< f) m")
+      "map f m"
+  , assertSuggestion "UseMaybeMap: maybe Nothing (\\x -> Just e)" [ useMaybeMapRule ]
+      (withPrelude "x m = maybe Nothing (\\n -> Just (n + 1)) m")
+      "map (\\n -> (n + 1)) m"
+  , assertWarningCount "UseMaybeMap: no fire when the default is not Nothing" [ useMaybeMapRule ]
+      (withPrelude "x f m = maybe (Just 0) (Just <<< f) m")
+      0
+  ]
 
 useUnlessTests :: Array TestResult
 useUnlessTests =
@@ -1698,46 +1725,6 @@ useElemIndexTests =
       0
   , assertWarningCount "UseElemIndex: no fire without import" [ useElemIndexRule ]
       (withoutImports "x = findIndex (\\y -> y == a) xs")
-      0
-  ]
-
--- ============================================================================
--- UseBreak Tests
--- ============================================================================
-
-useBreakTests :: Array TestResult
-useBreakTests =
-  [ assertWarningCount "UseBreak: span (not p) xs" [ useBreakRule ]
-      (withPrelude "x = span (not p) xs")
-      1
-  , assertRuleId "UseBreak: correct rule id" [ useBreakRule ]
-      (withPrelude "x = span (not p) xs")
-      "UseBreak"
-  , assertSuggestion "UseBreak: suggests break" [ useBreakRule ]
-      (withPrelude "x = span (not p) xs")
-      "break p xs"
-  , assertWarningCount "UseBreak: no fire without import" [ useBreakRule ]
-      (withoutImports "x = span (not p) xs")
-      0
-  ]
-
--- ============================================================================
--- UseSpan Tests
--- ============================================================================
-
-useSpanTests :: Array TestResult
-useSpanTests =
-  [ assertWarningCount "UseSpan: break (not p) xs" [ useSpanRule ]
-      (withPrelude "x = break (not p) xs")
-      1
-  , assertRuleId "UseSpan: correct rule id" [ useSpanRule ]
-      (withPrelude "x = break (not p) xs")
-      "UseSpan"
-  , assertSuggestion "UseSpan: suggests span" [ useSpanRule ]
-      (withPrelude "x = break (not p) xs")
-      "span p xs"
-  , assertWarningCount "UseSpan: no fire without import" [ useSpanRule ]
-      (withoutImports "x = break (not p) xs")
       0
   ]
 
@@ -2618,23 +2605,23 @@ goldenTests = traverse identity
   -- NOTE: Import addition is not yet implemented, but this documents expected behavior
   , pure $ assertFix "Golden: UseTupleNested value level" [ useTupleNestedRule ]
       ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple \"hello\" 42")
-      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = \"hello\" /\\ 42")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\nimport Data.Tuple.Nested ((/\\))\n\nx = \"hello\" /\\ 42")
 
   -- UseTupleNested: Tuple A B -> A /\ B (type level)
   -- NOTE: Import addition is not yet implemented, but this documents expected behavior
   , pure $ assertFix "Golden: UseTupleNested type level" [ useTupleNestedRule ]
       ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nfoo :: Tuple String Int\nfoo = Tuple \"a\" 1")
-      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nfoo :: String /\\ Int\nfoo = \"a\" /\\ 1")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\nimport Data.Tuple.Nested ((/\\), type (/\\))\n\nfoo :: String /\\ Int\nfoo = \"a\" /\\ 1")
 
   -- UseTupleNested: pattern level Tuple x y -> x /\ y
   , pure $ assertFix "Golden: UseTupleNested pattern level" [ useTupleNestedRule ]
       ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nextractFirst :: forall a b. Tuple a b -> a\nextractFirst (Tuple x y) = x")
-      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nextractFirst :: forall a b. a /\\ b -> a\nextractFirst (x /\\ y) = x")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\nimport Data.Tuple.Nested ((/\\), type (/\\))\n\nextractFirst :: forall a b. a /\\ b -> a\nextractFirst (x /\\ y) = x")
 
   -- UseTupleNested: nested Tuple -> nested /\ (single pass - outer Tuple remains)
   , pure $ assertFix "Golden: UseTupleNested nested tuples" [ useTupleNestedRule ]
       ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple 1 (Tuple \"a\" true)")
-      ("module Test where\n\nimport Prelude\nimport Data.Tuple\n\nx = Tuple 1 (\"a\" /\\ true)")
+      ("module Test where\n\nimport Prelude\nimport Data.Tuple\nimport Data.Tuple.Nested ((/\\))\n\nx = Tuple 1 (\"a\" /\\ true)")
   ]
 
 -- ============================================================================

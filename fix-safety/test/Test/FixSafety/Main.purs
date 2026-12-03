@@ -32,7 +32,7 @@ import Test.Spec.Runner.Node (runSpecAndExitProcess)
 
 -- | Every fix purslint offers must leave code that still parses, and `--fix` must settle:
 -- | running it again must change nothing. Checked against a corpus of real PureScript: every file
--- | under PURSLINT_CORPUS (colon separated, default lib:bin:test:.spago/p) that parses.
+-- | under PURSLINT_CORPUS (colon separated, default lib:bin:test:fix-safety:.spago/p) that parses.
 main :: Effect Unit
 main = do
   roots <- corpusRoots
@@ -41,7 +41,7 @@ main = do
   runSpecAndExitProcess [ consoleReporter ] (fixSafety (Array.mapMaybe lintCleanly sources))
   where
   corpusRoots = maybe defaultRoots (String.split (Pattern ":")) <$> lookupEnv "PURSLINT_CORPUS"
-  defaultRoots = [ "lib", "bin", "test", ".spago/p" ]
+  defaultRoots = [ "lib", "bin", "test", "fix-safety", ".spago/p" ]
   readSource path = { path, source: _ } <$> FS.readTextFile UTF8 path
 
 -- | A corpus file that parses, with what all rules together found in it.

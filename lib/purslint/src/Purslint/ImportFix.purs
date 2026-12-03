@@ -1,17 +1,68 @@
-module Purslint.ImportFix where
+-- | Adding the imports a fix needs, after the fixes themselves are applied.
+module Purslint.ImportFix (addMissingImports) where
 
-import Data.Maybe (Maybe)
--- NOTE: Import processing is currently a no-op. We assume required imports
--- are already present in the source and keep replacements intact.
-processImports :: String -> String -> Array
-            { codeText :: Maybe String
-            , importItem :: Maybe String
-            , moduleName :: String
-            , qualifier :: Maybe String
-            }
-          -> { linesAdded :: Int
-             , replacement :: String
-             , source :: String
-             }
-processImports source replacement _imports =
-  { linesAdded: 0, replacement, source }
+import Prelude
+
+import Data.Array as Array
+import Data.Array.NonEmpty as NEA
+import Data.Maybe (Maybe(..), isNothing)
+import Data.String as String
+import Data.Tuple (Tuple(..), snd)
+import Purslint.Types (RequiredImport)
+import PureScript.CST (RecoveredParserResult(..), parseModule)
+import PureScript.CST.Range (rangeOf)
+import PureScript.CST.Types (Ident(..), Import(..), ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), Operator(..), Proper(..), Separated(..), Wrapped(..))
+
+-- | Adds an import for every required item the module can't see yet: one line per module,
+-- | after the last import. An item counts as visible when its module is imported openly or
+-- | with that item, or when any import already brings in a name like it.
+addMissingImports :: Array RequiredImport -> String -> String
+addMissingImports required source = case parseModule source of
+  ParseSucceeded (Module { header: ModuleHeader header }) -> do
+    let missing = Array.nub (Array.filter (not <<< visible header.imports) required)
+    if Array.null missing then source
+    else insertAfter (lastImportLine header) (importLines missing) source
+  _ -> source
+  where
+  lastImportLine header = case Array.last header.imports of
+    Just decl -> (rangeOf decl).end.line
+    Nothing -> header.where.range.end.line
+
+insertAfter :: Int -> Array String -> String -> String
+insertAfter line newLines source = do
+  let lines = String.split (String.Pattern "\n") source
+  String.joinWith "\n" (Array.take (line + 1) lines <> newLines <> Array.drop (line + 1) lines)
+
+importLines :: Array RequiredImport -> Array String
+importLines missing = Array.groupAllBy (comparing key) missing # map line
+  where
+  key required = Tuple required.moduleName required.qualifier
+  line group = case (NEA.head group).qualifier of
+    Just qualifier -> "import " <> (NEA.head group).moduleName <> " as " <> qualifier
+    Nothing -> "import " <> (NEA.head group).moduleName <> " (" <> String.joinWith ", " (Array.mapMaybe _.importItem (NEA.toArray group)) <> ")"
+
+visible :: Array (ImportDecl Void) -> RequiredImport -> Boolean
+visible imports required = Array.any covers imports
+  where
+  covers (ImportDecl decl) = do
+    let Name { name: ModuleName moduleName } = decl.module
+    let qualifier = decl.qualified <#> \(Tuple _ (Name { name: ModuleName q })) -> q
+    case required.qualifier of
+      Just wanted -> moduleName == required.moduleName && qualifier == Just wanted
+      Nothing
+        | Just _ <- qualifier -> false
+        | otherwise -> case decl.names of
+            Nothing -> moduleName == required.moduleName
+            Just (Tuple hiding (Wrapped { value: Separated { head, tail } })) -> do
+              let names = map itemName (Array.cons head (map snd tail))
+              if isNothing hiding then Array.any (\name -> Just name == required.importItem) names
+              else moduleName == required.moduleName && not (Array.any (\name -> Just name == required.importItem) names)
+
+itemName :: Import Void -> String
+itemName = case _ of
+  ImportValue (Name { name: Ident name }) -> name
+  ImportOp (Name { name: Operator name }) -> "(" <> name <> ")"
+  ImportType (Name { name: Proper name }) _ -> name
+  ImportTypeOp _ (Name { name: Operator name }) -> "type (" <> name <> ")"
+  ImportClass _ (Name { name: Proper name }) -> "class " <> name
+  ImportError error -> absurd error

@@ -2,14 +2,15 @@ module Purslint.Rules.UseGuardMaybe where
 
 import Prelude
 
+import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Expr(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: if c then Just x else Nothing -> guard c $> x
 useGuardMaybeRule :: Rule
@@ -27,8 +28,8 @@ useGuardMaybeRule = mkVisitorRule (RuleId "UseGuardMaybe") visitor
         case getJustArg (unwrapParens trueExpr) of
           Just xExpr ->
             let
-              c = printExpr cond
-              x = printExpr xExpr
+              c = printArgument cond
+              x = printArgument xExpr
             in
               [ LintWarning
                   { ruleId: RuleId "UseGuardMaybe"
@@ -38,7 +39,7 @@ useGuardMaybeRule = mkVisitorRule (RuleId "UseGuardMaybe") visitor
                   , suggestion: Just $ Suggestion
                       { replacement: ReplacementText ("guard " <> c <> " $> " <> x)
                       , description: SuggestionDescription "Use guard c $> x instead of if-then-else with Maybe"
-                        , requiredImports: []
+                        , requiredImports: [ { moduleName: "Control.Alternative", importItem: Just "guard", codeText: Just "guard", qualifier: Nothing } ]
                       }
                   }
               ]
@@ -50,26 +51,18 @@ useGuardMaybeRule = mkVisitorRule (RuleId "UseGuardMaybe") visitor
   unwrapParens e = e
 
   isJustApp :: ImportInfo -> Expr Void -> Boolean
-  isJustApp imports (ExprApp fn _) = isJust imports fn
-  isJustApp _ _ = false
+  isJustApp imports expr = case getJustArg expr of
+    Just _ -> hasValue imports "Just"
+    Nothing -> false
 
-  isJust :: ImportInfo -> Expr Void -> Boolean
-  isJust imports (ExprIdent (QualifiedName { name: Ident name })) =
-    name == "Just" && hasValue imports "Just"
-  isJust imports (ExprConstructor (QualifiedName { name: _ })) =
-    hasValue imports "Just"
-  isJust _ _ = false
-
+  -- | `x` from `Just x`.
   getJustArg :: Expr Void -> Maybe (Expr Void)
-  getJustArg (ExprApp _ args) =
-    case args of
-      _ -> Nothing -- simplified - would need NEA access
-  getJustArg _ = Nothing
+  getJustArg = case _ of
+    ExprApp (ExprConstructor (QualifiedName { name: Proper "Just" })) args
+      | [ AppTerm argument ] <- NEA.toArray args -> Just argument
+    _ -> Nothing
 
   isNothing :: ImportInfo -> Expr Void -> Boolean
-  isNothing imports (ExprIdent (QualifiedName { name: Ident name })) =
-    name == "Nothing" && hasValue imports "Nothing"
-  isNothing imports (ExprConstructor (QualifiedName { name: _ })) =
-    hasValue imports "Nothing"
-  isNothing _ _ = false
-
+  isNothing imports = case _ of
+    ExprConstructor (QualifiedName { name: Proper "Nothing" }) -> hasValue imports "Nothing"
+    _ -> false

@@ -65,11 +65,17 @@ useFstSndRule = mkVisitorRule (RuleId "UseFstSnd") visitor
     | ctorName == "Tuple" =
       case binders of
         [firstBinder, secondBinder] ->
-          case getBinderName firstBinder, getBinderName secondBinder of
+          case nameOrWildcard firstBinder, nameOrWildcard secondBinder of
             Just first, Just second -> Just { first, second }
             _, _ -> Nothing
         _ -> Nothing
   getTupleBinderNames _ = Nothing
+
+  -- | A wildcard stands for the part the lambda drops; "_" never equals a name in the body.
+  nameOrWildcard :: Binder Void -> Maybe String
+  nameOrWildcard = case _ of
+    BinderWildcard _ -> Just "_"
+    binder -> getBinderName binder
 
   getBinderName :: Binder Void -> Maybe String
   getBinderName (BinderVar (Name { name: Ident name })) = Just name

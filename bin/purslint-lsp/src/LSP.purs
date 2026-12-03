@@ -69,8 +69,6 @@ import Purslint.Rules.UseOn (useOnRule)
 import Purslint.Rules.UseFindMap (useFindMapRule)
 import Purslint.Rules.UseLastReverse (useLastReverseRule)
 import Purslint.Rules.RedundantReverse (redundantReverseRule)
-import Purslint.Rules.UseBreak (useBreakRule)
-import Purslint.Rules.UseSpan (useSpanRule)
 import Purslint.Rules.UseMinimumSort (useMinimumSortRule)
 import Purslint.Rules.UseBimap (useBimapRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
@@ -172,8 +170,6 @@ allRules =
   -- New rules
   , useLastReverseRule
   , redundantReverseRule
-  , useBreakRule
-  , useSpanRule
   , useMinimumSortRule
   , useBimapRule
   , useEitherMapRule

@@ -55,7 +55,6 @@ import Purslint.Rules.UseAny (useAnyRule)
 import Purslint.Rules.UseApplicative (useApplicativeRule)
 import Purslint.Rules.UseBimap (useBimapRule)
 import Purslint.Rules.UseBindFlip (useBindFlipRule)
-import Purslint.Rules.UseBreak (useBreakRule)
 import Purslint.Rules.UseComparing (useComparingRule)
 import Purslint.Rules.UseConst (useConstRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
@@ -88,7 +87,6 @@ import Purslint.Rules.UseOr (useOrRule)
 import Purslint.Rules.UsePatternGuards (usePatternGuardsRule)
 import Purslint.Rules.UseReplicate (useReplicateRule)
 import Purslint.Rules.UseSequence (useSequenceRule)
-import Purslint.Rules.UseSpan (useSpanRule)
 import Purslint.Rules.UseTraverse (useTraverseRule)
 import Purslint.Rules.UseTraverseSequence (useTraverseSequenceRule)
 import Purslint.Rules.UseUncurry (useUncurryRule)
@@ -165,7 +163,6 @@ allRules =
   , useApplicativeRule
   , useBimapRule
   , useBindFlipRule
-  , useBreakRule
   , useComparingRule
   , useConstRule
   , useEitherMapRule
@@ -198,7 +195,6 @@ allRules =
   , flattenCaseRule
   , useReplicateRule
   , useSequenceRule
-  , useSpanRule
   , useTraverseRule
   , useTraverseSequenceRule
   , useTupleNestedRule

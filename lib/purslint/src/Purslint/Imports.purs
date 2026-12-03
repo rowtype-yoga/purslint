@@ -8,7 +8,7 @@ import Data.Maybe (Maybe(..))
 import Data.Set (Set)
 import Data.Set as Set
 import Data.Tuple (Tuple(..), snd)
-import PureScript.CST.Types (DelimitedNonEmpty, Ident(..), Import(..), ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), Operator(..), Separated(..), Wrapped(..))
+import PureScript.CST.Types (DataMembers(..), DelimitedNonEmpty, Ident(..), Import(..), ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), Operator(..), Proper(..), Separated(..), Wrapped(..))
 
 -- | Information about what's imported from which module
 type ImportInfo =
@@ -132,7 +132,7 @@ analyzeImport (ImportDecl imp) =
           Nothing ->
             let
               imps = getDelimitedItems delimited
-              vals = Array.mapMaybe getImportValue imps
+              vals = Array.mapMaybe getImportValue imps <> Array.concatMap constructorsOf imps
               ops = Array.mapMaybe getImportOp imps
             in
               { preludeValues: Set.fromFoldable vals
@@ -156,6 +156,23 @@ getDelimitedItems (Wrapped { value: Separated { head, tail } }) =
 getImportValue :: Import Void -> Maybe String
 getImportValue (ImportValue (Name { name: Ident n })) = Just n
 getImportValue _ = Nothing
+
+-- | The data constructors a type import brings in: those it lists, or for `(..)` those of
+-- | the well-known types rules care about.
+constructorsOf :: Import Void -> Array String
+constructorsOf = case _ of
+  ImportType (Name { name: Proper typeName }) (Just members) -> case members of
+    DataAll _ -> knownConstructors typeName
+    DataEnumerated (Wrapped { value: Just listed }) -> map (\(Name { name: Proper ctor }) -> ctor) (getSeparatedItems listed)
+    DataEnumerated _ -> []
+  _ -> []
+  where
+  knownConstructors = case _ of
+    "Maybe" -> [ "Just", "Nothing" ]
+    "Either" -> [ "Left", "Right" ]
+    "Tuple" -> [ "Tuple" ]
+    _ -> []
+  getSeparatedItems (Separated { head, tail }) = Array.cons head (map snd tail)
 
 -- | Get operator name from Import if it's an operator import
 getImportOp :: Import Void -> Maybe String
