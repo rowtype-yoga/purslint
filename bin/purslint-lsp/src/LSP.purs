@@ -23,6 +23,22 @@ import Purslint.Plugin.React as ReactPlugin
 import Purslint.Plugin.YogaPostgres as YogaPostgresPlugin
 import Purslint.LSP.Types (CompletionItemKind(..), SignatureHelp, SignatureHelpProvider, SignatureInformation, ParameterInformation)
 import Purslint.Rule (Rule)
+import Purslint.Rules.EffectEither (effectEitherRule)
+import Purslint.Rules.TransformerStackAlias (transformerStackAliasRule)
+import Purslint.Rules.ForeignImplSuffix (foreignImplSuffixRule)
+import Purslint.Rules.CurriedForeignImport (curriedForeignImportRule)
+import Purslint.Rules.PointFreeRunFn (pointFreeRunFnRule)
+import Purslint.Rules.AvoidUnsafe (avoidUnsafeRule)
+import Purslint.Rules.ExplicitExports (explicitExportsRule)
+import Purslint.Rules.OpenImport (openImportRule)
+import Purslint.Rules.LetAndWhere (letAndWhereRule)
+import Purslint.Rules.ModuleLength (moduleLengthRule)
+import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
+import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
+import Purslint.Rules.UseLetForPure (useLetForPureRule)
+import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
+import Purslint.Rules.UseSum (useSumRule)
+import Purslint.Rules.BooleanComparison (booleanComparisonRule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
 import Purslint.Rules.ConcatMap (concatMapRule)
@@ -200,6 +216,22 @@ allRules =
   , flattenCaseRule
   , redundantParensRule
   , useTupleNestedRule
+  , effectEitherRule
+  , transformerStackAliasRule
+  , foreignImplSuffixRule
+  , curriedForeignImportRule
+  , pointFreeRunFnRule
+  , avoidUnsafeRule
+  , explicitExportsRule
+  , openImportRule
+  , letAndWhereRule
+  , moduleLengthRule
+  , abbreviationCasingRule
+  , useFieldAccessorRule
+  , useLetForPureRule
+  , discardedTraverseRule
+  , useSumRule
+  , booleanComparisonRule
   ]
 
 -- | Get enabled rules based on config

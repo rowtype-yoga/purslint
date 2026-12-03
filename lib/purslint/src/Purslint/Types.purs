@@ -107,4 +107,21 @@ derive instance Newtype SourceCode _
 derive newtype instance Eq SourceCode
 derive newtype instance Show SourceCode
 
+-- | A warning that only points something out: no fix can say what the code should become.
+notice :: String -> Severity -> String -> CST.SourceRange -> LintWarning
+notice ruleId severity message range = LintWarning
+  { ruleId: RuleId ruleId, message: WarningMessage message, range, severity, suggestion: Nothing }
 
+-- | A warning with a fix that replaces the range.
+fixable :: String -> Severity -> String -> CST.SourceRange -> String -> Array RequiredImport -> LintWarning
+fixable ruleId severity message range replacement requiredImports = LintWarning
+  { ruleId: RuleId ruleId
+  , message: WarningMessage message
+  , range
+  , severity
+  , suggestion: Just $ Suggestion
+      { replacement: ReplacementText replacement
+      , description: SuggestionDescription message
+      , requiredImports
+      }
+  }

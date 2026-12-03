@@ -9,8 +9,9 @@ import Control.Alternative (guard)
 import Control.Plus (empty)
 import Data.Array (catMaybes, findIndex, head, mapMaybe, reverse)
 import Data.Either (Either(..), either)
-import Data.Foldable (foldr)
+import Data.Foldable (foldl, foldr)
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..), fst, snd)
 
 alternativeLaw :: Maybe Int -> Maybe Int
@@ -100,3 +101,14 @@ flattenCase x y = case x of
 
 useUncurry :: Tuple Int Int -> Int
 useUncurry p = add (fst p) (snd p)
+
+useLetForPure :: Maybe Int
+useLetForPure = do
+  x <- pure 1
+  Just (x + 1)
+
+discardedTraverse :: Maybe Unit
+discardedTraverse = void (traverse justShow [ 1, 2 ])
+
+useSum :: Array Int -> Int
+useSum xs = foldl (+) 0 xs

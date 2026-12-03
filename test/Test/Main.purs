@@ -6,6 +6,7 @@ import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
+import Data.Monoid (power)
 import Data.Newtype (unwrap)
 import Data.Traversable (traverse)
 import Effect (Effect)
@@ -48,6 +49,22 @@ import Purslint.Rules.UseFstSnd (useFstSndRule)
 import Purslint.Rules.UseMapMaybe (useMapMaybeRule)
 import Purslint.Rules.UseGuardMaybe (useGuardMaybeRule)
 import Purslint.Rules.UseMaybeMap (useMaybeMapRule)
+import Purslint.Rules.EffectEither (effectEitherRule)
+import Purslint.Rules.TransformerStackAlias (transformerStackAliasRule)
+import Purslint.Rules.ForeignImplSuffix (foreignImplSuffixRule)
+import Purslint.Rules.CurriedForeignImport (curriedForeignImportRule)
+import Purslint.Rules.PointFreeRunFn (pointFreeRunFnRule)
+import Purslint.Rules.AvoidUnsafe (avoidUnsafeRule)
+import Purslint.Rules.ExplicitExports (explicitExportsRule)
+import Purslint.Rules.OpenImport (openImportRule)
+import Purslint.Rules.LetAndWhere (letAndWhereRule)
+import Purslint.Rules.ModuleLength (moduleLengthRule)
+import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
+import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
+import Purslint.Rules.UseLetForPure (useLetForPureRule)
+import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
+import Purslint.Rules.UseSum (useSumRule)
+import Purslint.Rules.BooleanComparison (booleanComparisonRule)
 import Purslint.Rules.UseApplicative (useApplicativeRule)
 import Purslint.Rules.UseBindFlip (useBindFlipRule)
 import Purslint.Rules.UseFor (useForRule)
@@ -200,6 +217,7 @@ main = do
       <> useUnlessTests
       <> useGuardMaybeTests
       <> useMaybeMapTests
+      <> styleRuleTests
       <> redundantFlipTests
       <> useNotElemTests
       <> useMinMaxTests
@@ -979,6 +997,101 @@ useMaybeMapTests =
   , assertWarningCount "UseMaybeMap: no fire when the default is not Nothing" [ useMaybeMapRule ]
       (withPrelude "x f m = maybe (Just 0) (Just <<< f) m")
       0
+  ]
+
+-- | Rules from the Elements of PureScript Style and HLint.
+styleRuleTests :: Array TestResult
+styleRuleTests =
+  [ assertWarningCount "EffectEither: Effect (Either e a) in a signature" [ effectEitherRule ]
+      (withPrelude "load :: String -> Effect (Either String Int)\nload _ = pure (Right 1)")
+      1
+  , assertWarningCount "EffectEither: plain Effect is fine" [ effectEitherRule ]
+      (withPrelude "load :: String -> Effect Int\nload _ = pure 1")
+      0
+  , assertWarningCount "TransformerStackAlias: a type alias for a stack" [ transformerStackAliasRule ]
+      (withPrelude "type AppM = ReaderT Config (ExceptT Error Aff)")
+      1
+  , assertWarningCount "TransformerStackAlias: a newtype is fine" [ transformerStackAliasRule ]
+      (withPrelude "newtype AppM a = AppM (ReaderT Config Aff a)")
+      0
+  , assertWarningCount "ForeignImplSuffix: foreign import without Impl" [ foreignImplSuffixRule ]
+      (withPrelude "foreign import now :: Effect Number")
+      1
+  , assertWarningCount "ForeignImplSuffix: foreign import ending in Impl" [ foreignImplSuffixRule ]
+      (withPrelude "foreign import nowImpl :: Effect Number")
+      0
+  , assertWarningCount "CurriedForeignImport: two curried arguments" [ curriedForeignImportRule ]
+      (withPrelude "foreign import joinImpl :: String -> String -> String")
+      1
+  , assertWarningCount "CurriedForeignImport: Fn2 is fine" [ curriedForeignImportRule ]
+      (withPrelude "foreign import joinImpl :: Fn2 String String String")
+      0
+  , assertWarningCount "PointFreeRunFn: runFn2 without its arguments" [ pointFreeRunFnRule ]
+      (withPrelude "joinPath = runFn2 joinPathImpl")
+      1
+  , assertWarningCount "PointFreeRunFn: runFn2 with its arguments" [ pointFreeRunFnRule ]
+      (withPrelude "joinPath a b = runFn2 joinPathImpl a b")
+      0
+  , assertWarningCount "AvoidUnsafe: unsafeCoerce" [ avoidUnsafeRule ]
+      (withPrelude "x = unsafeCoerce 1")
+      1
+  , assertWarningCount "ExplicitExports: a module without an export list" [ explicitExportsRule ]
+      (withPrelude "x = 1")
+      1
+  , assertWarningCount "ExplicitExports: Main may do without" [ explicitExportsRule ]
+      "module Main where\n\nimport Prelude\n\nmain = pure unit"
+      0
+  , assertWarningCount "OpenImport: open imports other than Prelude" [ openImportRule ]
+      "module Test (x) where\n\nimport Prelude\nimport Data.Array\nimport Data.Map as Map\nimport Data.Maybe (Maybe(..))\n\nx = 1"
+      1
+  , assertWarningCount "ModuleLength: a module of more than 400 lines" [ moduleLengthRule ]
+      (withPrelude (power "x = 1\n" 400))
+      1
+  , assertWarningCount "ModuleLength: a short module" [ moduleLengthRule ]
+      (withPrelude "x = 1")
+      0
+  , assertWarningCount "LetAndWhere: let … in with a where" [ letAndWhereRule ]
+      (withPrelude "f x = let y = x in y + z\n  where\n  z = 1")
+      1
+  , assertWarningCount "LetAndWhere: only where is fine" [ letAndWhereRule ]
+      (withPrelude "f x = x + z\n  where\n  z = 1")
+      0
+  , assertWarningCount "AbbreviationCasing: HTTPServer" [ abbreviationCasingRule ]
+      (withPrelude "data HTTPServer = HTTPServer")
+      1
+  , assertWarningCount "AbbreviationCasing: IO and HttpServer are fine" [ abbreviationCasingRule ]
+      (withPrelude "data HttpServer = HttpServer\nnewtype IO a = IO a")
+      0
+  , assertSuggestion "UseFieldAccessor: a lambda reading a field" [ useFieldAccessorRule ]
+      (withPrelude "names = map (\\item -> item.name) items")
+      "_.name"
+  , assertWarningCount "UseFieldAccessor: a lambda doing more" [ useFieldAccessorRule ]
+      (withPrelude "totals = map (\\item -> item.price * item.quantity) items")
+      0
+  , assertFix "UseLetForPure: x <- pure e becomes a let" [ useLetForPureRule ]
+      (withPrelude "main = do\n  x <- pure (1 + 2)\n  log (show x)")
+      (withPrelude "main = do\n  let x = (1 + 2)\n  log (show x)")
+  , assertSuggestion "DiscardedTraverse: void (traverse f xs)" [ discardedTraverseRule ]
+      (withPrelude "x = void (traverse log names)")
+      "traverse_ log names"
+  , assertSuggestion "DiscardedTraverse: void $ for xs f" [ discardedTraverseRule ]
+      (withPrelude "x = void $ for names \\n -> log n")
+      "for_ names (\\n -> log n)"
+  , assertSuggestion "UseSum: foldl (+) 0 xs" [ useSumRule ]
+      (withPrelude "total xs = foldl (+) 0 xs")
+      "sum xs"
+  , assertSuggestion "UseSum: foldr (*) 1" [ useSumRule ]
+      (withPrelude "total = foldr (*) 1")
+      "product"
+  , assertSuggestion "BooleanComparison: x == true" [ booleanComparisonRule ]
+      (withPrelude "y = ready == true")
+      "ready"
+  , assertSuggestion "BooleanComparison: x == false" [ booleanComparisonRule ]
+      (withPrelude "y = isReady thing == false")
+      "not (isReady thing)"
+  , assertSuggestion "BooleanComparison: x /= false" [ booleanComparisonRule ]
+      (withPrelude "y = ready /= false")
+      "ready"
   ]
 
 useUnlessTests :: Array TestResult
