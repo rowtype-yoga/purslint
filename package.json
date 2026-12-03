@@ -17,6 +17,7 @@
     "bundle": "npm run bundle:cli && npm run bundle:lsp",
     "dist": "npm run build && npm run bundle",
     "test": "spago test -p purslint-tests",
+    "test:fix-safety": "spago test -p purslint-fix-safety",
     "test:vscode": "cd vscode-extension && npm test",
     "test:all": "npm test && npm run test:vscode"
   },

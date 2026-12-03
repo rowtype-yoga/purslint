@@ -1,4 +1,4 @@
-module Purslint.App (Platform, run) where
+module Purslint.App (Platform, run, availableRules) where
 
 import Prelude
 
@@ -124,6 +124,10 @@ availablePlugins = [ ReactPlugin.plugin, YogaPostgresPlugin.plugin ]
 -- | Plugin registry
 registry :: Registry.PluginRegistry
 registry = Registry.mkRegistry availablePlugins
+
+-- | Every rule purslint knows: the core rules and those of the enabled plugins.
+availableRules :: Array Rule
+availableRules = allRules <> Registry.getEnabledRules [ "yoga-react", "yoga-postgres" ] registry
 
 allRules :: Array Rule
 allRules =
@@ -279,9 +283,7 @@ fixFile platform rules filePath = do
 enabledRules :: Platform -> Effect (Array Rule)
 enabledRules platform = do
   config <- loadConfig platform
-  pure (filterRules (allRules <> pluginRules) config)
-  where
-  pluginRules = Registry.getEnabledRules [ "yoga-react", "yoga-postgres" ] registry
+  pure (filterRules availableRules config)
 
 loadConfig :: Platform -> Effect Config
 loadConfig platform = do

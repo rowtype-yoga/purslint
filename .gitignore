@@ -16,3 +16,4 @@ package-lock.json
 # Zed extension build
 zed-extension/target/
 test-lsp/
+.spec-results
