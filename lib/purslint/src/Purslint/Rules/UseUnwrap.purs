@@ -4,7 +4,7 @@ import Prelude
 
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -26,7 +26,7 @@ useUnwrapRule = mkVisitorRule (RuleId "UseUnwrap") visitor
       | isUnwrap fn
       , [AppTerm arg] <- NEA.toArray args
       -> let
-           argText = printExpr arg
+           argText = printArgument arg
            replacement = "un ?Constructor " <> argText
          in
            [ LintWarning

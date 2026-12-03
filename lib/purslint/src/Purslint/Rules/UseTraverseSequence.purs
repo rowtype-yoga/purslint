@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -27,7 +28,7 @@ useTraverseSequenceRule = mkVisitorRule (RuleId "UseTraverseSequence") visitor
         [AppTerm mapExpr] ->
           case getMapArgs imports mapExpr of
             Just { f, x } ->
-              let fText = printExpr f
+              let fText = printArgument f
                   xText = printExpr x
               in
                 [ LintWarning

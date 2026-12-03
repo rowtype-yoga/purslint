@@ -2,10 +2,12 @@
 module Purslint.Layout
   ( printAt
   , printNodeAt
+  , printNodeInPlaceAt
   , isLine
   , isComment
   , commentCount
   , printArgument
+  , printOperand
   ) where
 
 import Prelude
@@ -16,9 +18,23 @@ import Data.Maybe (Maybe(..))
 import Data.Monoid (power)
 import Data.String as String
 import PureScript.CST.Print (printToken)
-import PureScript.CST.Range (class TokensOf, tokensOf)
+import Purslint.Print (printExpr)
+import PureScript.CST.Range (class TokensOf, rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Types (Comment(..), Expr(..), LineFeed(..), SourceToken)
+
+-- | Prints a node with its first token at the given column, keeping its shape: following
+-- | lines move along with the first, unless some started left of it. Only for code that
+-- | doesn't open a layout block of its own at that column, such as a function argument.
+printNodeInPlaceAt :: forall node. TokensOf node => Int -> node -> String
+printNodeInPlaceAt column node = case Array.uncons tokens of
+  Just { head: first, tail: rest }
+    | Array.all (\token -> token.range.start.column >= first.range.start.column) (lineStarts rest) ->
+        String.trim (foldMap (printShifted (column - first.range.start.column)) tokens)
+  _ -> printAt column tokens
+  where
+  tokens = TokenList.toArray (tokensOf node)
+  lineStarts = Array.filter (Array.any isLine <<< _.leadingComments)
 
 -- | Prints a node with its first token at the given column; see `printAt`.
 printNodeAt :: forall node. TokensOf node => Int -> node -> String
@@ -91,7 +107,7 @@ commentCount node = case Array.uncons (TokenList.toArray (tokensOf node)) of
 -- | An expression written as a function argument: as is when it is atomic, otherwise in
 -- | parentheses, so that `f (g x)` doesn't become `f g x`.
 printArgument :: Expr Void -> String
-printArgument expr = if atomic then printNodeAt 0 expr else "(" <> printNodeAt 0 expr <> ")"
+printArgument expr = if atomic then printed expr else "(" <> printed expr <> ")"
   where
   atomic = case expr of
     ExprIdent _ -> true
@@ -106,3 +122,27 @@ printArgument expr = if atomic then printNodeAt 0 expr else "(" <> printNodeAt 0
     ExprParens _ -> true
     ExprRecordAccessor _ -> true
     _ -> false
+
+-- | An expression written as an operand of an operator: in parentheses when it binds more
+-- | loosely than an application, as another operator expression or a lambda does.
+printOperand :: Expr Void -> String
+printOperand expr = if loose then "(" <> printed expr <> ")" else printed expr
+  where
+  loose = case expr of
+    ExprOp _ _ -> true
+    ExprInfix _ _ -> true
+    ExprNegate _ _ -> true
+    ExprTyped _ _ _ -> true
+    ExprLambda _ -> true
+    ExprIf _ -> true
+    ExprCase _ -> true
+    ExprLet _ -> true
+    ExprDo _ -> true
+    ExprAdo _ -> true
+    _ -> false
+
+-- | Single-line code in purslint's usual spacing; multi-line code with its layout kept.
+printed :: Expr Void -> String
+printed expr
+  | (rangeOf expr).start.line == (rangeOf expr).end.line = printExpr expr
+  | otherwise = printNodeAt 0 expr

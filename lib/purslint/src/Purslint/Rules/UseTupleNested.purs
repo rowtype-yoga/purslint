@@ -5,7 +5,8 @@ import Prim hiding (Type)
 
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Purslint.Print (printBinder, printExpr, printType)
+import Purslint.Print (printBinder, printType)
+import Purslint.Layout (printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -38,8 +39,8 @@ useTupleNestedRule = mkVisitorRule (RuleId "UseTupleNested") visitor
             -- Binary Tuple application: Tuple a b
             [AppTerm arg1, AppTerm arg2] ->
               let
-                arg1Str = printExpr arg1
-                arg2Str = printExpr arg2
+                arg1Str = printOperand arg1
+                arg2Str = printOperand arg2
                 replacement = arg1Str <> " /\\ " <> arg2Str
               in
                 [ LintWarning

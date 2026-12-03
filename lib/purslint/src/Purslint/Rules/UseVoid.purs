@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -27,7 +27,7 @@ useVoidRule = mkVisitorRule (RuleId "UseVoid") visitor
     ExprOp lhs ops | hasOp imports "*>" || hasOp imports ">>" ->
       case NEA.toArray ops of
         [Tuple qn rhs] | isSeqOp imports qn && isPureUnit imports rhs ->
-          let aText = printExpr lhs
+          let aText = printArgument lhs
           in
             [ LintWarning
                 { ruleId: RuleId "UseVoid"

@@ -41,7 +41,6 @@ import Purslint.Rules.RedundantNot (redundantNotRule)
 import Purslint.Rules.UseAll (useAllRule)
 import Purslint.Rules.UseAny (useAnyRule)
 import Purslint.Rules.UseConst (useConstRule)
-import Purslint.Rules.UseFold (useFoldRule)
 import Purslint.Rules.UseFromMaybe (useFromMaybeRule)
 import Purslint.Rules.UseFstSnd (useFstSndRule)
 import Purslint.Rules.UseIsJust (useIsJustRule)
@@ -152,7 +151,6 @@ allRules =
   , useNotElemRule
   , useMinMaxRule
   , monoidIdentityRule
-  , useFoldRule
   , useSequenceRule
   , useTraverseSequenceRule
   , redundantNotRule

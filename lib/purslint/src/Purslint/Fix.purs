@@ -8,7 +8,10 @@ import Data.Maybe (Maybe(..))
 import Data.Newtype (un)
 import Data.String as String
 import Data.String.CodeUnits as StringCU
-import PureScript.CST.Types (SourceRange)
+import Data.Monoid.Disj (Disj(..))
+import PureScript.CST (RecoveredParserResult(..), parseExpr)
+import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapExpr)
+import PureScript.CST.Types (Expr(..), SourceRange)
 import Purslint.Types (LintResult(..), LintWarning(..), ReplacementText(..), Suggestion(..))
 import Purslint.ImportFix (addMissingImports)
 
@@ -89,12 +92,12 @@ applyAllFixes source (LintResult result) = addMissingImports applied.requiredImp
   applyFixIfPossible acc (LintWarning w) =
     if Array.any (overlaps w.range) acc.appliedRanges then acc
     else case w.suggestion of
-      Nothing -> acc
-      Just (Suggestion s) ->
+      Just (Suggestion s) | not (needsHumanInput (un ReplacementText s.replacement)) ->
         { source: replaceRange acc.source w.range (un ReplacementText s.replacement)
         , appliedRanges: Array.cons w.range acc.appliedRanges
         , requiredImports: acc.requiredImports <> s.requiredImports
         }
+      _ -> acc
 
   -- Check if two ranges overlap
   overlaps :: SourceRange -> SourceRange -> Boolean
@@ -103,3 +106,18 @@ applyAllFixes source (LintResult result) = addMissingImports applied.requiredImp
     where
     aEndsBeforeB = a.end.line < b.start.line || (a.end.line == b.start.line && a.end.column <= b.start.column)
     bEndsBeforeA = b.end.line < a.start.line || (b.end.line == a.start.line && b.end.column <= a.start.column)
+
+-- | A replacement with a typed hole, like `un ?Constructor x`, asks the developer to finish
+-- | it with the compiler's help: an editor may offer it, but an automatic fix never applies it.
+needsHumanInput :: String -> Boolean
+needsHumanInput replacement = case parseExpr replacement of
+  ParseSucceeded expr -> hasHole expr
+  ParseSucceededWithErrors _ _ -> false
+  ParseFailed _ -> false
+  where
+  hasHole = disj <<< foldMapExpr defaultMonoidalVisitor
+    { onExpr = case _ of
+        ExprHole _ -> Disj true
+        _ -> Disj false
+    }
+  disj (Disj b) = b

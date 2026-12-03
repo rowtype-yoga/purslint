@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument, printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -55,9 +55,9 @@ functorLawRule = mkVisitorRule (RuleId "FunctorLaw") visitor
   mkWarning :: Expr Void -> Expr Void -> Expr Void -> Expr Void -> String -> Array LintWarning
   mkWarning fullExpr fExpr gExpr xExpr style =
     let
-      fText = printExpr fExpr
-      gText = printExpr gExpr
-      xText = printExpr xExpr
+      fText = printOperand fExpr
+      gText = printOperand gExpr
+      xText = printArgument xExpr
       replacement = if style == "map" 
         then "map (" <> fText <> " <<< " <> gText <> ") " <> xText
         else "(" <> fText <> " <<< " <> gText <> ") <$> " <> xText

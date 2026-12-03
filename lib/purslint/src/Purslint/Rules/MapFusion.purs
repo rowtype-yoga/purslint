@@ -7,6 +7,7 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument, printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -68,8 +69,8 @@ mapFusionRule = mkVisitorRule (RuleId "MapFusion") visitor
         , isFlippedMapOp imports op2 ->
             let
               x = printExpr fExpr  -- fExpr is actually x in this case
-              g = printExpr gExpr
-              f = printExpr fExpr'
+              g = printOperand gExpr
+              f = printOperand fExpr'
               replacement = x <> " <#> (" <> g <> " >>> " <> f <> ")"
             in
               [ LintWarning
@@ -103,8 +104,8 @@ mapFusionRule = mkVisitorRule (RuleId "MapFusion") visitor
   mkFusionWarning fullExpr fExpr gExpr xExpr style =
     let
       f = printExpr fExpr
-      g = printExpr gExpr
-      x = printExpr xExpr
+      g = printOperand gExpr
+      x = printArgument xExpr
       replacement = case style of
         "<$>" -> "(" <> f <> " <<< " <> g <> ") <$> " <> x
         _ -> "map (" <> f <> " <<< " <> g <> ") " <> x

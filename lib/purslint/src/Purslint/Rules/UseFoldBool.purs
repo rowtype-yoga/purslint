@@ -5,8 +5,9 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..))
@@ -28,19 +29,19 @@ useFoldBoolRule = mkVisitorRule (RuleId "UseFoldBool") visitor
     ExprApp fn args
       | isFoldr imports fn || isFoldl imports fn ->
           case NEA.toArray args of
-            [AppTerm opArg, AppTerm initArg] -> checkFoldArgs imports expr fn opArg initArg
-            [AppTerm opArg, AppTerm initArg, _] -> checkFoldArgs imports expr fn opArg initArg
+            [AppTerm opArg, AppTerm initArg] -> checkFoldArgs imports expr fn opArg initArg ""
+            [AppTerm opArg, AppTerm initArg, AppTerm foldable] -> checkFoldArgs imports expr fn opArg initArg (" " <> printArgument foldable)
             _ -> []
     _ -> []
 
-  checkFoldArgs :: ImportInfo -> Expr Void -> Expr Void -> Expr Void -> Expr Void -> Array LintWarning
-  checkFoldArgs imports fullExpr _fn opArg initArg
+  checkFoldArgs :: ImportInfo -> Expr Void -> Expr Void -> Expr Void -> Expr Void -> String -> Array LintWarning
+  checkFoldArgs imports fullExpr _fn opArg initArg appliedTo
     -- foldr/foldl (&&) true -> and
     | isAndOp opArg && isTrue initArg && hasValue imports "and" =
-        [ mkWarning fullExpr "foldr/foldl (&&) true" "and" ]
+        [ mkWarning fullExpr "foldr/foldl (&&) true" "and" appliedTo ]
     -- foldr/foldl (||) false -> or  
     | isOrOp opArg && isFalse initArg && hasValue imports "or" =
-        [ mkWarning fullExpr "foldr/foldl (||) false" "or" ]
+        [ mkWarning fullExpr "foldr/foldl (||) false" "or" appliedTo ]
     | otherwise = []
 
   isFoldr :: ImportInfo -> Expr Void -> Boolean
@@ -71,17 +72,17 @@ useFoldBoolRule = mkVisitorRule (RuleId "UseFoldBool") visitor
   isFalse (ExprBoolean _ b) = not b
   isFalse _ = false
 
-  mkWarning :: Expr Void -> String -> String -> LintWarning
-  mkWarning fullExpr pattern replacement =
+  mkWarning :: Expr Void -> String -> String -> String -> LintWarning
+  mkWarning fullExpr pattern function appliedTo =
     LintWarning
       { ruleId: RuleId "UseFoldBool"
-      , message: WarningMessage $ "Use " <> replacement <> " instead of " <> pattern
+      , message: WarningMessage $ "Use " <> function <> " instead of " <> pattern
       , range: rangeOf fullExpr
       , severity: Hint
       , suggestion: Just $ Suggestion
-          { replacement: ReplacementText replacement
-          , description: SuggestionDescription $ "Replace with " <> replacement
-            , requiredImports: []
+          { replacement: ReplacementText (function <> appliedTo)
+          , description: SuggestionDescription $ "Replace with " <> function
+            , requiredImports: [ importing "Data.Foldable" function ]
           }
       }
 

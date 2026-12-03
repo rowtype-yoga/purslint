@@ -2,13 +2,11 @@ module Purslint.Rules.UseConst where
 
 import Prelude
 
-import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Monoid (power)
-import Data.String as String
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr, printExprMultiline)
+import Purslint.Layout (printArgument, printNodeAt, printNodeInPlaceAt)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -31,40 +29,15 @@ useConstRule = mkVisitorRule (RuleId "UseConst") visitor
         -- Named unused params like \f -> body are already warned by the compiler
         [BinderWildcard _] ->
             let
-              bodyRange = rangeOf lambda.body
-              isMultiline = bodyRange.start.line /= bodyRange.end.line
-              replacement = 
-                if isMultiline then
-                  -- Preserve multiline structure: const\n<original body>
-                  let
-                    bodyStr = printExprMultiline lambda.body
-                    -- Get the column where the body starts for indent reference
-                    bodyCol = bodyRange.start.column
-                    indent n = power " " n
-                    -- The first line has no indentation (due to trim), subsequent lines have original
-                    lines = String.split (String.Pattern "\n") bodyStr
-                    -- Find minimum non-empty line indent from lines AFTER the first
-                    minIndent = case Array.tail lines of
-                      Nothing -> 0
-                      Just rest -> rest
-                        # Array.filter (\l -> String.trim l /= "")
-                        # map getIndent
-                        # Array.foldl min 999
-                    -- Re-indent: first line gets bodyCol indent, rest get normalized
-                    reindented = case Array.uncons lines of
-                      Nothing -> ""
-                      Just { head: first, tail: rest } ->
-                        let 
-                          firstReindented = indent bodyCol <> first
-                          restReindented = rest # map (\l -> 
-                            if String.trim l == "" then "" 
-                            else indent bodyCol <> String.drop minIndent l
-                          )
-                        in String.joinWith "\n" (Array.cons firstReindented restReindented)
-                  in
-                    "const\n" <> reindented
-                else
-                  "const " <> printExpr lambda.body
+              -- `const` takes the body as its argument: parenthesised unless atomic, and a
+              -- multi-line body keeps its layout.
+              replacement =
+                if singleLine lambda.body then "const " <> printArgument lambda.body
+                else "const\n" <> power " " bodyCol <> bodyOnItsLine
+              bodyCol = max (rangeOf lambda.body).start.column ((rangeOf expr).start.column + 2)
+              bodyOnItsLine =
+                if printArgument lambda.body == printNodeAt 0 lambda.body then printNodeInPlaceAt bodyCol lambda.body
+                else "(" <> printNodeAt (bodyCol + 1) lambda.body <> ")"
             in
               [ LintWarning
                   { ruleId: RuleId "UseConst"
@@ -81,9 +54,5 @@ useConstRule = mkVisitorRule (RuleId "UseConst") visitor
         _ -> []
     _ -> []
 
-  -- Get the number of leading spaces in a string
-  getIndent :: String -> Int
-  getIndent s = 
-    let loop i = if String.take 1 (String.drop i s) == " " then loop (i + 1) else i
-    in loop 0
-
+  singleLine :: Expr Void -> Boolean
+  singleLine e = (rangeOf e).start.line == (rangeOf e).end.line

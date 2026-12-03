@@ -14,6 +14,7 @@ import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), GuardedExpr(..), PatternGuard(..), Separated(..), Where(..))
 import Purslint.Print (printBinder, printExpr, printExprMultiline)
+import Purslint.Layout (printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 
@@ -174,7 +175,7 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
       case innerCaseOf.head of
         Separated { head: innerScrutineeExpr } ->
           let
-            innerScrutinee = printExpr innerScrutineeExpr
+            innerScrutinee = printOperand innerScrutineeExpr
             fallbackText = printExpr fallback
           in
             case analyzeNestedPatternCase innerScrutineeExpr (NEA.toArray innerCaseOf.branches) of

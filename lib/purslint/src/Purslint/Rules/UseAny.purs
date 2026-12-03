@@ -6,8 +6,9 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -27,7 +28,7 @@ useAnyRule = mkVisitorRule (RuleId "UseAny") visitor
       , ExprApp mapFn mapArgs <- unwrapParens innerExpr
       , isMapLike imports mapFn
       , [ AppTerm fExpr, AppTerm xExpr ] <- NEA.toArray mapArgs -> do
-          let fText = printExpr fExpr
+          let fText = printArgument fExpr
           let xText = printExpr xExpr
           [ LintWarning
               { ruleId: RuleId "UseAny"
@@ -37,7 +38,7 @@ useAnyRule = mkVisitorRule (RuleId "UseAny") visitor
               , suggestion: Just $ Suggestion
                   { replacement: ReplacementText ("any " <> fText <> " " <> xText)
                   , description: SuggestionDescription "or (map f x) can be simplified to any f x"
-                    , requiredImports: []
+                    , requiredImports: [ importing "Data.Foldable" "any" ]
                   }
               }
           ]

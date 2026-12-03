@@ -5,7 +5,7 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -38,8 +38,8 @@ useBindFlipRule = mkVisitorRule (RuleId "UseBindFlip") visitor
         | isMap imports mapFn
         , [ AppTerm fExpr, AppTerm xExpr ] <- NEA.toArray mapArgs -> do
             let
-              f = printExpr fExpr
-              x = printExpr xExpr
+              f = printOperand fExpr
+              x = printOperand xExpr
             [ LintWarning
                 { ruleId: RuleId "UseBindFlip"
                 , message: WarningMessage "join (map f x) can be simplified to x >>= f"

@@ -52,7 +52,7 @@ visible imports required = Array.any covers imports
       Nothing
         | Just _ <- qualifier -> false
         | otherwise -> case decl.names of
-            Nothing -> moduleName == required.moduleName
+            Nothing -> moduleName == required.moduleName || Array.elem moduleName (alsoExportedBy required.importItem)
             Just (Tuple hiding (Wrapped { value: Separated { head, tail } })) -> do
               let names = map itemName (Array.cons head (map snd tail))
               if isNothing hiding then Array.any (\name -> Just name == required.importItem) names
@@ -66,3 +66,17 @@ itemName = case _ of
   ImportTypeOp _ (Name { name: Operator name }) -> "type (" <> name <> ")"
   ImportClass _ (Name { name: Proper name }) -> "class " <> name
   ImportError error -> absurd error
+
+-- | Modules besides the one a fix names that export the item too, so that opening any of
+-- | them already brings it into scope (and importing it again would clash).
+alsoExportedBy :: Maybe String -> Array String
+alsoExportedBy = case _ of
+  Just item
+    | Array.elem item [ "fold", "foldMap", "foldl", "foldr", "elem", "notElem", "any", "all", "find", "length", "null", "intercalate" ] -> [ "Data.Foldable", "Data.Array" ]
+    | Array.elem item [ "catMaybes", "mapMaybe", "elemIndex", "findIndex", "head", "last" ] -> [ "Data.Array", "Data.List" ]
+    | Array.elem item [ "findMap", "replicate" ] -> [ "Data.Array" ]
+    | Array.elem item [ "minimum", "maximum", "and", "or", "traverse_", "for_", "sequence_" ] -> [ "Data.Foldable" ]
+    | Array.elem item [ "traverse", "sequence", "for" ] -> [ "Data.Traversable" ]
+    | Array.elem item [ "isJust", "isNothing", "fromMaybe", "maybe" ] -> [ "Data.Maybe" ]
+    | Array.elem item [ "fst", "snd", "uncurry", "curry", "swap" ] -> [ "Data.Tuple" ]
+  _ -> []

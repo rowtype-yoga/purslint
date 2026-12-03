@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -29,7 +30,7 @@ unlessNotRule = mkVisitorRule (RuleId "UnlessNot") visitor
             case getNotArg imports (unwrapParens condArg) of
               Just x ->
                 let
-                  xText = printExpr x
+                  xText = printArgument x
                   action = printExpr actionArg
                 in
                   [ LintWarning
@@ -48,7 +49,7 @@ unlessNotRule = mkVisitorRule (RuleId "UnlessNot") visitor
           [AppTerm condArg] ->
             case getNotArg imports (unwrapParens condArg) of
               Just x ->
-                let xText = printExpr x
+                let xText = printArgument x
                 in
                   [ LintWarning
                       { ruleId: RuleId "UnlessNot"

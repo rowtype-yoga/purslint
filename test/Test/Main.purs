@@ -41,7 +41,6 @@ import Purslint.Rules.RedundantFlip (redundantFlipRule)
 import Purslint.Rules.UseNotElem (useNotElemRule)
 import Purslint.Rules.UseMinMax (useMinMaxRule)
 import Purslint.Rules.MonoidIdentity (monoidIdentityRule)
-import Purslint.Rules.UseFold (useFoldRule)
 import Purslint.Rules.UseSequence (useSequenceRule)
 import Purslint.Rules.UseTraverseSequence (useTraverseSequenceRule)
 import Purslint.Rules.RedundantNot (redundantNotRule)
@@ -205,7 +204,6 @@ main = do
       <> useNotElemTests
       <> useMinMaxTests
       <> monoidIdentityTests
-      <> useFoldTests
       <> useSequenceTests
       <> useTraverseSequenceTests
       <> redundantNotTests
@@ -816,6 +814,9 @@ useConstTests =
   , assertWarningCount "UseConst: no fire without import" [ useConstRule ]
       (withoutImports "x = \\_ -> 42")
       0
+  , assertFix "UseConst: a lambda that was a last argument gets parentheses" [ useConstRule ]
+      (withPrelude "x = defer \\_ -> f 1")
+      (withPrelude "x = defer (const (f 1))")
   ]
 
 -- ============================================================================
@@ -1095,28 +1096,6 @@ monoidIdentityTests =
   -- Negative cases
   , assertWarningCount "MonoidIdentity: no fire on x <> y" [ monoidIdentityRule ]
       (withPrelude "x = [1] <> [2]")
-      0
-  ]
-
--- ============================================================================
--- UseFold Tests
--- ============================================================================
-
-useFoldTests :: Array TestResult
-useFoldTests =
-  [ assertWarningCount "UseFold: foldMap identity" [ useFoldRule ]
-      (withPrelude "x = foldMap identity")
-      1
-  , assertRuleId "UseFold: correct rule id" [ useFoldRule ]
-      (withPrelude "x = foldMap identity")
-      "UseFold"
-  , assertSuggestion "UseFold: suggests fold" [ useFoldRule ]
-      (withPrelude "x = foldMap identity")
-      "fold"
-
-  -- Negative cases
-  , assertWarningCount "UseFold: no fire on foldMap f" [ useFoldRule ]
-      (withPrelude "x = foldMap show")
       0
   ]
 
@@ -1746,6 +1725,9 @@ useUnwrapTests =
   , assertSuggestion "UseUnwrap: unwrap partial suggestion" [ useUnwrapRule ]
       (withPrelude "x = unwrap")
       "un ?Constructor"
+  , assertFix "UseUnwrap: --fix leaves the typed hole to the editor" [ useUnwrapRule ]
+      (withPrelude "x = unwrap y")
+      (withPrelude "x = unwrap y")
   ]
 
 -- ============================================================================
@@ -1871,13 +1853,13 @@ useFoldBoolTests =
       1
   , assertSuggestion "UseFoldBool: foldr (&&) true -> and" [ useFoldBoolRule ]
       (withPrelude "x = foldr (&&) true xs")
-      "and"
+      "and xs"
   , assertWarningCount "UseFoldBool: foldr (||) false" [ useFoldBoolRule ]
       (withPrelude "x = foldr (||) false xs")
       1
   , assertSuggestion "UseFoldBool: foldr (||) false -> or" [ useFoldBoolRule ]
       (withPrelude "x = foldr (||) false xs")
-      "or"
+      "or xs"
   ]
 
 -- ============================================================================
@@ -2366,7 +2348,6 @@ allRulesForGolden =
   , useNotElemRule
   , useMinMaxRule
   , monoidIdentityRule
-  , useFoldRule
   , useSequenceRule
   , useTraverseSequenceRule
   , redundantNotRule
@@ -2399,7 +2380,7 @@ goldenTests = traverse identity
   -- UseTraverse: sequence (map f x) -> mapM f x
   , assertFixFormatted "Golden: UseTraverse fix" [ useTraverseRule ]
       (withPrelude "x f xs = sequence (map f xs)")
-      (withPrelude "x f xs = mapM f xs")
+      (withPrelude "x f xs = traverse f xs")
 
   -- ConcatMap: join (map f x) -> (=<<) f x
   , assertFixFormatted "Golden: ConcatMap fix" [ concatMapRule ]
@@ -2511,8 +2492,8 @@ goldenTests = traverse identity
       (withPrelude "x xs = mempty <> xs")
       (withPrelude "x xs = xs")
 
-  -- UseFold: foldMap identity -> fold
-  , assertFixFormatted "Golden: UseFold fix" [ useFoldRule ]
+  -- UseFoldMapId: foldMap identity -> fold
+  , assertFixFormatted "Golden: UseFoldMapId fix" [ useFoldMapIdRule ]
       (withPrelude "x = foldMap identity")
       (withPrelude "x = fold")
 

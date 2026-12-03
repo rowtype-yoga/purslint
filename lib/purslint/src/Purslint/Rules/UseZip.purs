@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -42,7 +43,7 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
             else []
           [AppTerm fArg, AppTerm xArg] ->
             if isTupleCtor (unwrapParens fArg) then
-              let x = printExpr xArg
+              let x = printArgument xArg
               in
                 [ LintWarning
                     { ruleId: RuleId "UseZip"
@@ -60,7 +61,7 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
           [AppTerm fArg, AppTerm xArg, AppTerm yArg] ->
             if isTupleCtor (unwrapParens fArg) then
               let
-                x = printExpr xArg
+                x = printArgument xArg
                 y = printExpr yArg
               in
                 [ LintWarning

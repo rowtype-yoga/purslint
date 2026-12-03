@@ -60,7 +60,6 @@ import Purslint.Rules.UseConst (useConstRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
 import Purslint.Rules.UseElemIndex (useElemIndexRule)
 import Purslint.Rules.UseFindMap (useFindMapRule)
-import Purslint.Rules.UseFold (useFoldRule)
 import Purslint.Rules.UseFoldBool (useFoldBoolRule)
 import Purslint.Rules.UseFoldMap (useFoldMapRule)
 import Purslint.Rules.UseFoldMapId (useFoldMapIdRule)
@@ -168,7 +167,6 @@ allRules =
   , useEitherMapRule
   , useElemIndexRule
   , useFindMapRule
-  , useFoldRule
   , useFoldBoolRule
   , useFoldMapRule
   , useFoldMapIdRule

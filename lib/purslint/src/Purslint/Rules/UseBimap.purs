@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -34,7 +35,7 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
               in
                 if fIsId && not gIsId then
                   let
-                    g = printExpr gArg
+                    g = printArgument gArg
                   in
                     [ LintWarning
                         { ruleId: RuleId "UseBimap"
@@ -50,7 +51,7 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
                     ]
                 else if gIsId && not fIsId then
                   let
-                    f = printExpr fArg
+                    f = printArgument fArg
                   in
                     [ LintWarning
                         { ruleId: RuleId "UseBimap"
@@ -86,7 +87,7 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
               in
                 if fIsId && not gIsId then
                   let
-                    g = printExpr gArg
+                    g = printArgument gArg
                   in
                     [ LintWarning
                         { ruleId: RuleId "UseBimap"
@@ -102,7 +103,7 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
                     ]
                 else if gIsId && not fIsId then
                   let
-                    f = printExpr fArg
+                    f = printArgument fArg
                   in
                     [ LintWarning
                         { ruleId: RuleId "UseBimap"
@@ -139,8 +140,8 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
               , isSecond imports secondFn
               , [ AppTerm gArg, AppTerm xArg ] <- NEA.toArray secondArgs ->
                   let
-                    f = printExpr fArg
-                    g = printExpr gArg
+                    f = printArgument fArg
+                    g = printArgument gArg
                     x = printExpr xArg
                   in
                     [ LintWarning
@@ -163,8 +164,8 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
               , isFirst imports firstFn
               , [ AppTerm fArg, AppTerm xArg ] <- NEA.toArray firstArgs ->
                   let
-                    f = printExpr fArg
-                    g = printExpr gArg
+                    f = printArgument fArg
+                    g = printArgument gArg
                     x = printExpr xArg
                   in
                     [ LintWarning

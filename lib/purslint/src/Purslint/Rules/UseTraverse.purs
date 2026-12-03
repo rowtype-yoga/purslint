@@ -14,7 +14,7 @@ import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: sequenceA (map f x) -> traverse f x
--- | Also handles: sequence (map f x) -> mapM f x (for Monads)
+-- | Also handles: sequence (map f x) -> traverse f x
 useTraverseRule :: Rule
 useTraverseRule = mkVisitorRule (RuleId "UseTraverse") visitor
   where
@@ -61,10 +61,10 @@ useTraverseRule = mkVisitorRule (RuleId "UseTraverse") visitor
     let 
       range = rangeOf fullExpr
       seqName = getIdentName seqQn
-      replacement = if seqName == "sequenceA" || seqName == "sequenceA_" then "traverse" else "mapM"
+      replacement = "traverse"
       replacementSuffix = if seqName == "sequenceA_" || seqName == "sequence_" then "_" else ""
       concreteReplacement = replacement <> replacementSuffix <> " " <> fText <> " " <> xText
-      moduleName = if replacement == "mapM" then "Control.Monad" else "Data.Traversable"
+      moduleName = if replacementSuffix == "_" then "Data.Foldable" else "Data.Traversable"
       importItem = replacement <> replacementSuffix
     in
       [ LintWarning
@@ -93,7 +93,7 @@ useTraverseRule = mkVisitorRule (RuleId "UseTraverse") visitor
     let 
       range = rangeOf fullExpr
       seqName = getIdentName seqQn
-      replacement = if seqName == "sequenceA" || seqName == "sequenceA_" then "traverse" else "mapM"
+      replacement = "traverse"
       replacementSuffix = if seqName == "sequenceA_" || seqName == "sequence_" then "_" else ""
     in
       [ LintWarning

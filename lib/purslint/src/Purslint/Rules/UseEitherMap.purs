@@ -11,6 +11,7 @@ import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..), Wrapped(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 
@@ -32,7 +33,7 @@ useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
                 foldMap
                   ( \f -> do
                       let
-                        fText = printExpr f
+                        fText = printArgument f
                       [ LintWarning
                           { ruleId: RuleId "UseEitherMap"
                           , message: WarningMessage "either Left (Right <<< f) can be simplified to map f"
@@ -53,7 +54,7 @@ useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
                 case getRightComposed imports secondArg of
                   Just f ->
                     let
-                      fText = printExpr f
+                      fText = printArgument f
                       x = printExpr xArg
                     in
                       [ LintWarning

@@ -2,7 +2,7 @@ module Purslint.Types where
 
 import Prelude
 
-import Data.Maybe (Maybe)
+import Data.Maybe (Maybe(..))
 import Data.Newtype (class Newtype)
 import PureScript.CST.Types as CST
 
@@ -38,6 +38,10 @@ type RequiredImport =
   , codeText :: Maybe String
   , qualifier :: Maybe String
   }
+
+-- | A plain `import moduleName (item)` a fix needs.
+importing :: String -> String -> RequiredImport
+importing moduleName item = { moduleName, importItem: Just item, codeText: Just item, qualifier: Nothing }
 
 -- | A suggested replacement for the original code
 newtype Suggestion = Suggestion

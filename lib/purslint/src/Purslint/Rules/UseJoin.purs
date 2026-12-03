@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -26,7 +26,7 @@ useJoinRule = mkVisitorRule (RuleId "UseJoin") visitor
     ExprOp lhs ops | hasOp imports ">>=" ->
       case NEA.toArray ops of
         [Tuple qn rhs] | isBindOp imports qn && isIdentity imports rhs ->
-          let xText = printExpr lhs
+          let xText = printArgument lhs
           in
             [ LintWarning
                 { ruleId: RuleId "UseJoin"
@@ -45,7 +45,7 @@ useJoinRule = mkVisitorRule (RuleId "UseJoin") visitor
     ExprOp lhs ops | hasOp imports "=<<" && isIdentity imports lhs ->
       case NEA.toArray ops of
         [Tuple qn rhs] | isBindFlipOp imports qn ->
-          let xText = printExpr rhs
+          let xText = printArgument rhs
           in
             [ LintWarning
                 { ruleId: RuleId "UseJoin"

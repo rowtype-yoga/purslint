@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -41,7 +42,7 @@ useMapMaybeRule = mkVisitorRule (RuleId "UseMapMaybe") visitor
         case NEA.toArray mapArgs of
           [AppTerm fExpr, AppTerm xExpr] ->
             let
-              f = printExpr fExpr
+              f = printArgument fExpr
               x = printExpr xExpr
             in
               [ LintWarning

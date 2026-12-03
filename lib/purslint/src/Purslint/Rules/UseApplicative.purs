@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printOperand)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -29,8 +29,8 @@ useApplicativeRule = mkVisitorRule (RuleId "UseApplicative") visitor
       , [ AppTerm fExpr ] <- NEA.toArray args
       , [ Tuple (QualifiedName { name: Operator "<*>" }) xExpr ] <- NEA.toArray ops -> do
           let
-            f = printExpr fExpr
-            x = printExpr xExpr
+            f = printOperand fExpr
+            x = printOperand xExpr
           [ LintWarning
               { ruleId: RuleId "UseApplicative"
               , message: WarningMessage "pure f <*> x can be simplified to f <$> x"

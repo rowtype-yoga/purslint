@@ -7,8 +7,9 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Name(..), Operator(..), QualifiedName(..), Wrapped(..))
@@ -30,7 +31,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
           [AppTerm predArg] ->
             case getEqArg imports (unwrapParens predArg) of
               Just a ->
-                let aText = printExpr a
+                let aText = printArgument a
                 in
                   [ LintWarning
                       { ruleId: RuleId "UseElemIndex"
@@ -40,7 +41,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
                       , suggestion: Just $ Suggestion
                           { replacement: ReplacementText ("elemIndex " <> aText)
                           , description: SuggestionDescription "Use elemIndex instead of findIndex (== a)"
-                            , requiredImports: []
+                            , requiredImports: [ importing "Data.Array" "elemIndex" ]
                           }
                       }
                   ]
@@ -49,7 +50,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
             case getEqArg imports (unwrapParens predArg) of
               Just a ->
                 let
-                  aText = printExpr a
+                  aText = printArgument a
                   x = printExpr xArg
                 in
                   [ LintWarning
@@ -60,7 +61,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
                       , suggestion: Just $ Suggestion
                           { replacement: ReplacementText ("elemIndex " <> aText <> " " <> x)
                           , description: SuggestionDescription "Use elemIndex instead of findIndex (== a)"
-                            , requiredImports: []
+                            , requiredImports: [ importing "Data.Array" "elemIndex" ]
                           }
                       }
                   ]

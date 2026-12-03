@@ -6,8 +6,9 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -27,7 +28,7 @@ useNotElemRule = mkVisitorRule (RuleId "UseNotElem") visitor
         [AppTerm innerExpr] ->
           case getElemArgs imports innerExpr of
             Just { x, y } ->
-              let xText = printExpr x
+              let xText = printArgument x
                   yText = printExpr y
               in
                 [ LintWarning
@@ -38,7 +39,7 @@ useNotElemRule = mkVisitorRule (RuleId "UseNotElem") visitor
                     , suggestion: Just $ Suggestion
                         { replacement: ReplacementText ("notElem " <> xText <> " " <> yText)
                         , description: SuggestionDescription "Use notElem instead of not (elem ...)"
-                          , requiredImports: []
+                          , requiredImports: [ importing "Data.Foldable" "notElem" ]
                         }
                     }
                 ]

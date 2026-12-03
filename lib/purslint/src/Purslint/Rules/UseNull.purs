@@ -8,7 +8,7 @@ import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), IntValue(..), Operator(..), QualifiedName(..))
@@ -53,7 +53,7 @@ useNullRule = mkVisitorRule (RuleId "UseNull") visitor
       , suggestion: Just $ Suggestion
           { replacement: ReplacementText ("null " <> xText)
           , description: SuggestionDescription $ from <> " can be simplified to null x"
-            , requiredImports: []
+            , requiredImports: [ importing "Data.Foldable" "null" ]
           }
       }
 

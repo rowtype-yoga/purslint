@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -29,7 +30,7 @@ useReplicateRule = mkVisitorRule (RuleId "UseReplicate") visitor
             case getRepeatArg imports (unwrapParens repeatArg) of
               Just x ->
                 let
-                  n = printExpr nArg
+                  n = printArgument nArg
                   xText = printExpr x
                 in
                   [ LintWarning

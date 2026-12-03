@@ -11,7 +11,7 @@ import Data.Tuple.Nested ((/\))
 import Data.String as String
 import Purslint.Print (printExpr, printExprMultiline)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Guarded(..), Ident(..), Name(..), Proper(..), QualifiedName(..), Separated(..), Where(..), Wrapped(..))
@@ -107,7 +107,7 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
             , suggestion: Just $ Suggestion
                 { replacement: ReplacementText suggestion
                 , description: SuggestionDescription "Use foldMap instead of case with Nothing -> mempty"
-                  , requiredImports: []
+                  , requiredImports: [ importing "Data.Foldable" "foldMap" ]
                 }
             }
         ]

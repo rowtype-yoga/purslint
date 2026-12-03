@@ -5,9 +5,9 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..))
@@ -25,7 +25,7 @@ useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
     ExprApp fnExpr args | isMaybe imports fnExpr ->
       case NEA.toArray args of
         [AppTerm defaultVal, AppTerm fn] | isId imports fn ->
-          let defaultText = printExpr defaultVal
+          let defaultText = printArgument defaultVal
           in
             [ LintWarning
                 { ruleId: RuleId "UseFromMaybe"
@@ -35,7 +35,7 @@ useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
                 , suggestion: Just $ Suggestion
                     { replacement: ReplacementText ("fromMaybe " <> defaultText)
                     , description: SuggestionDescription "Use fromMaybe instead of maybe x id"
-                      , requiredImports: []
+                      , requiredImports: [ importing "Data.Maybe" "fromMaybe" ]
                     }
                 }
             ]

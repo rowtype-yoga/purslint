@@ -5,9 +5,9 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
+import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -36,14 +36,14 @@ useOrRule = mkVisitorRule (RuleId "UseOr") visitor
                   , suggestion: Just $ Suggestion
                       { replacement: ReplacementText "or"
                       , description: SuggestionDescription "Use or instead of any identity"
-                        , requiredImports: []
+                        , requiredImports: [ importing "Data.Foldable" "or" ]
                       }
                   }
               ]
             else []
           [AppTerm predArg, AppTerm xArg] ->
             if isIdentity imports (unwrapParens predArg) then
-              let x = printExpr xArg
+              let x = printArgument xArg
               in
                 [ LintWarning
                     { ruleId: RuleId "UseOr"
@@ -53,7 +53,7 @@ useOrRule = mkVisitorRule (RuleId "UseOr") visitor
                     , suggestion: Just $ Suggestion
                         { replacement: ReplacementText ("or " <> x)
                         , description: SuggestionDescription "Use or instead of any identity"
-                          , requiredImports: []
+                          , requiredImports: [ importing "Data.Foldable" "or" ]
                         }
                     }
                 ]
