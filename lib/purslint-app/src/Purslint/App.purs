@@ -69,7 +69,6 @@ import Purslint.Rules.UseFor (useForRule)
 import Purslint.Rules.UseFromJust (useFromJustRule)
 import Purslint.Rules.UseFromMaybe (useFromMaybeRule)
 import Purslint.Rules.UseFstSnd (useFstSndRule)
-import Purslint.Rules.UseGuard (useGuardRule)
 import Purslint.Rules.UseGuardMaybe (useGuardMaybeRule)
 import Purslint.Rules.UseHead (useHeadRule)
 import Purslint.Rules.UseIsJust (useIsJustRule)
@@ -180,7 +179,6 @@ allRules =
   , useFromJustRule
   , useFromMaybeRule
   , useFstSndRule
-  , useGuardRule
   , useGuardMaybeRule
   , useHeadRule
   , useIsJustRule

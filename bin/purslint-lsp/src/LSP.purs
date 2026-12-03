@@ -44,7 +44,6 @@ import Purslint.Rules.UseConst (useConstRule)
 import Purslint.Rules.UseFold (useFoldRule)
 import Purslint.Rules.UseFromMaybe (useFromMaybeRule)
 import Purslint.Rules.UseFstSnd (useFstSndRule)
-import Purslint.Rules.UseGuard (useGuardRule)
 import Purslint.Rules.UseIsJust (useIsJustRule)
 import Purslint.Rules.UseIsNothing (useIsNothingRule)
 import Purslint.Rules.UseJoin (useJoinRule)
@@ -130,7 +129,6 @@ allRules =
   , mapIdentityRule
   , notEqualRule
   , concatMapRule
-  , useGuardRule
   , etaReduceRule
   , etaReduceDeclRule
   , redundantBindRule

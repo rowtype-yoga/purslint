@@ -17,7 +17,6 @@ import Purslint.Rules.MapFusion (mapFusionRule)
 import Purslint.Rules.UseTraverse (useTraverseRule)
 import Purslint.Rules.ConcatMap (concatMapRule)
 import Purslint.Rules.NotEqual (notEqualRule)
-import Purslint.Rules.UseGuard (useGuardRule)
 import Purslint.Rules.EtaReduce (etaReduceRule)
 import Purslint.Rules.EtaReduceDecl (etaReduceDeclRule)
 import Purslint.Rules.RedundantBind (redundantBindRule)
@@ -184,7 +183,6 @@ main = do
       <> useTraverseTests
       <> concatMapTests
       <> notEqualTests
-      <> useGuardTests
       <> etaReduceTests
       <> etaReduceDeclTests
       <> redundantBindTests
@@ -443,32 +441,6 @@ notEqualTests =
       0
   , assertWarningCount "NotEqual: no fire without import" [ notEqualRule ]
       (withoutImports "x = not (1 == 2)")
-      0
-  ]
-
--- ============================================================================
--- UseGuard Tests
--- ============================================================================
-
-useGuardTests :: Array TestResult
-useGuardTests =
-  -- Positive cases
-  [ assertWarningCount "UseGuard: if cond then x else pure unit" [ useGuardRule ]
-      (withPrelude "x = if true then log \"hi\" else pure unit")
-      1
-  , assertRuleId "UseGuard: correct rule id" [ useGuardRule ]
-      (withPrelude "x = if true then log \"hi\" else pure unit")
-      "UseGuard"
-  , assertWarningCount "UseGuard: if cond then pure unit else x" [ useGuardRule ]
-      (withPrelude "x = if true then pure unit else log \"hi\"")
-      1
-
-  -- Negative cases
-  , assertWarningCount "UseGuard: no fire when neither is pure unit" [ useGuardRule ]
-      (withPrelude "x = if true then log \"a\" else log \"b\"")
-      0
-  , assertWarningCount "UseGuard: no fire without import" [ useGuardRule ]
-      (withoutImports "x = if true then log \"hi\" else pure unit")
       0
   ]
 
@@ -955,6 +927,21 @@ useWhenTests =
   , assertWarningCount "UseWhen: no fire on if x then pure unit else y" [ useWhenRule ]
       (withPrelude "x = if true then pure unit else log \"hi\"")
       0
+  , assertWarningCount "UseWhen: no fire when the other branch is pure of something else" [ useWhenRule ]
+      (withPrelude "x = if ok then log \"hi\" else pure Nothing")
+      0
+  , assertWarningCount "UseWhen: no fire when neither branch is pure unit" [ useWhenRule ]
+      (withPrelude "x = if true then log \"a\" else log \"b\"")
+      0
+  , assertWarningCount "UseWhen: no fire without Prelude's when in scope" [ useWhenRule ]
+      (withoutImports "x = if true then log \"hi\" else pure unit")
+      0
+  , assertSuggestion "UseWhen: parenthesises a condition and an action that are not atomic" [ useWhenRule ]
+      (withPrelude "x = if not ready then log \"hi\" else pure unit")
+      "when (not ready) (log \"hi\")"
+  , assertSuggestion "UseWhen: keeps a do block's statements on their own lines" [ useWhenRule ]
+      (withPrelude "x = if ok then do\n      log \"a\"\n      log \"b\"\n    else pure unit")
+      "when ok do\n      log \"a\"\n      log \"b\""
   ]
 
 -- ============================================================================
@@ -974,6 +961,12 @@ useUnlessTests =
   , assertWarningCount "UseUnless: no fire on if x then y else pure unit" [ useUnlessRule ]
       (withPrelude "x = if true then log \"hi\" else pure unit")
       0
+  , assertWarningCount "UseUnless: no fire when the other branch is pure of something else" [ useUnlessRule ]
+      (withPrelude "x = if not exists then pure Nothing else load")
+      0
+  , assertSuggestion "UseUnless: parenthesises a negated condition" [ useUnlessRule ]
+      (withPrelude "x = if not exists then pure unit else load")
+      "unless (not exists) load"
   ]
 
 -- ============================================================================
@@ -2358,7 +2351,6 @@ allRulesForGolden =
   , useTraverseRule
   , concatMapRule
   , notEqualRule
-  , useGuardRule
   , etaReduceRule
   , etaReduceDeclRule
   , redundantBindRule

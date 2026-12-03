@@ -78,7 +78,7 @@ notEqual2 :: forall a. Eq a => a -> a -> Boolean
 notEqual2 x y = not (x /= y)
 
 -- ============================================================================
--- UseGuard: if cond then x else pure unit -> when cond x
+-- UseWhen: if cond then x else pure unit -> when cond x
 -- ============================================================================
 
 -- | if cond then x else pure unit -> when cond x
