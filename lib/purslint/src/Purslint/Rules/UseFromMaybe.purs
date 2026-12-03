@@ -7,21 +7,18 @@ import Data.Maybe (Maybe(..))
 import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..))
 
 -- | Rule: maybe x id -> fromMaybe x
 useFromMaybeRule :: Rule
-useFromMaybeRule = mkRule (RuleId "UseFromMaybe") run
+useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of

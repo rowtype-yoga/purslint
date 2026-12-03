@@ -9,10 +9,10 @@ import Data.String as String
 import Data.Tuple (Tuple(..))
 import Data.Void (Void)
 import Purslint.Print (printBinder, printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Module, Separated(..), Where(..), Wrapped(..))
 
 -- | Rule: Nested case expressions with same fallback can use tuple patterns
@@ -29,12 +29,10 @@ import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Module, Separate
 -- |   A, B -> result
 -- |   _, _ -> fallback
 flattenCaseRule :: Rule
-flattenCaseRule = mkRule (RuleId "FlattenCase") run
+flattenCaseRule = mkVisitorRule (RuleId "FlattenCase") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

@@ -11,7 +11,7 @@ import Data.String (joinWith) as String
 import Data.String as Str
 import Data.Tuple.Nested ((/\))
 import Data.Void (Void, absurd)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Print (printToken)
 import PureScript.CST.Range (rangeOf, tokensOf)
@@ -22,15 +22,13 @@ import PureScript.CST.Types (Comment(..), Declaration(..), Expr(..), Guarded(..)
 -- | Rule: let x = y in z -> do let x = y; z
 -- | Suggests replacing let...in expressions with do notation
 letToDoRule :: Rule
-letToDoRule = mkRule (RuleId "LetToDo") run
+letToDoRule = mkVisitorRule (RuleId "LetToDo") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor 
-      { onDecl = checkDecl
-      , onExpr = checkExpr 
-      }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor
+    { onDecl = checkDecl
+    , onExpr = checkExpr
+    }
 
   checkDecl :: Declaration Void -> Array LintWarning
   checkDecl = case _ of

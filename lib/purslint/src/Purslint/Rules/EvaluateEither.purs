@@ -6,23 +6,20 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..), Proper(..), Wrapped(..))
 
 -- | Either constant folding rules:
 -- | - either f g (Left x) -> f x
 -- | - either f g (Right y) -> g y
 evaluateEitherRule :: Rule
-evaluateEitherRule = mkRule (RuleId "EvaluateEither") run
+evaluateEitherRule = mkVisitorRule (RuleId "EvaluateEither") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of

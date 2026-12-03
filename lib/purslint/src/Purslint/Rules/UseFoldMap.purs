@@ -10,21 +10,19 @@ import Data.Tuple (Tuple, snd)
 import Data.Tuple.Nested ((/\))
 import Data.String as String
 import Purslint.Print (printExpr, printExprMultiline)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Ident(..), Module, Name(..), Proper(..), QualifiedName(..), Separated(..), Where(..), Wrapped(..), AppSpine(..))
 
 -- | Rule: case mx of Nothing -> mempty; Just x -> f x  -->  foldMap f mx
 -- | Also: case mx of Nothing -> ""; Just x -> f x  -->  foldMap f mx (String is Monoid)
 useFoldMapRule :: Rule
-useFoldMapRule = mkRule (RuleId "UseFoldMap") run
+useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

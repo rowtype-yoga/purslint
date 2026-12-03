@@ -8,7 +8,7 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (snd)
 import Data.Tuple.Nested ((/\))
 import Purslint.Print (printBinder, printExpr, printType)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
@@ -31,17 +31,15 @@ import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), DoStatem
 -- | - Negative as argument: f (-1)
 -- | - Record updates: (r { a = 1 }).b
 redundantParensRule :: Rule
-redundantParensRule = mkRule (RuleId "RedundantParens") run
+redundantParensRule = mkVisitorRule (RuleId "RedundantParens") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor =
-      { onExpr: checkExpr
-      , onDecl: checkDecl
-      , onBinder: checkBinder
-      , onType: checkType
-      }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx =
+    { onExpr: checkExpr
+    , onDecl: checkDecl
+    , onBinder: checkBinder
+    , onType: checkType
+    }
 
   -- Check declarations for outer parens on RHS
   checkDecl :: Declaration Void -> Array LintWarning

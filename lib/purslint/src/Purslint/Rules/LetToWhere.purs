@@ -10,24 +10,22 @@ import Data.Monoid (power)
 import Data.String (joinWith) as String
 import Data.String as Str
 import Data.Tuple.Nested ((/\))
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Print (printToken)
 import PureScript.CST.Range (class RangeOf, rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Comment(..), Declaration(..), Expr(..), Guarded(..), LetBinding, LineFeed(..), Module, SourceToken, Where(..))
 
 -- | Rule: let x = y in z -> z where x = y
 -- | Suggests replacing let...in expressions with where clauses
 -- | When there's an existing where clause, appends to it instead of creating a new one
 letToWhereRule :: Rule
-letToWhereRule = mkRule (RuleId "LetToWhere") run
+letToWhereRule = mkVisitorRule (RuleId "LetToWhere") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onDecl = checkDecl }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onDecl = checkDecl }
 
   checkDecl :: Declaration Void -> Array LintWarning
   checkDecl = case _ of

@@ -7,23 +7,20 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Proper(..), Wrapped(..))
 
 -- | Alternative law rules:
 -- | - empty <|> x -> x (left identity)
 -- | - x <|> empty -> x (right identity)
 alternativeLawRule :: Rule
-alternativeLawRule = mkRule (RuleId "AlternativeLaw") run
+alternativeLawRule = mkVisitorRule (RuleId "AlternativeLaw") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of

@@ -8,22 +8,19 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Data.Void (Void)
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Wrapped(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 
 -- | Rule: either Left (Right <<< f) -> map f
 useEitherMapRule :: Rule
-useEitherMapRule = mkRule (RuleId "UseEitherMap") run
+useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of

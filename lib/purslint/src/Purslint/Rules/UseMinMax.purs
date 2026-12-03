@@ -6,10 +6,10 @@ import Data.Maybe (Maybe(..))
 import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasOp)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Wrapped(..))
 import Data.Array.NonEmpty as NEA
 import Data.Tuple (Tuple(..))
@@ -17,13 +17,10 @@ import Data.Tuple (Tuple(..))
 -- | Rule: if a > b then a else b -> max a b
 -- | Also: if a < b then a else b -> min a b
 useMinMaxRule :: Rule
-useMinMaxRule = mkRule (RuleId "UseMinMax") run
+useMinMaxRule = mkVisitorRule (RuleId "UseMinMax") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of

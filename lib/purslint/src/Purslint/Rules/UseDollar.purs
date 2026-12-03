@@ -6,10 +6,10 @@ import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Print (printExpr, printType)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Module, Wrapped(..))
 
 -- | Rule: Replace parens around last function argument with $
@@ -20,12 +20,10 @@ import PureScript.CST.Types (AppSpine(..), Expr(..), Module, Wrapped(..))
 -- | Only applies when the inner expression is non-atomic (otherwise
 -- | the parens are likely redundant and RedundantParens will catch it).
 useDollarRule :: Rule
-useDollarRule = mkRule (RuleId "UseDollar") run
+useDollarRule = mkVisitorRule (RuleId "UseDollar") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

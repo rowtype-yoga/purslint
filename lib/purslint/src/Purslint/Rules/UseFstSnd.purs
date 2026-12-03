@@ -5,21 +5,19 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Void (Void)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Module, Name(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: \(Tuple x y) -> x -> fst
 -- | Also: \(Tuple x y) -> y -> snd
 useFstSndRule :: Rule
-useFstSndRule = mkRule (RuleId "UseFstSnd") run
+useFstSndRule = mkVisitorRule (RuleId "UseFstSnd") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

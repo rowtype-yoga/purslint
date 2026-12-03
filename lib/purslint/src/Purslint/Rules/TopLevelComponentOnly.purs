@@ -6,22 +6,19 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..))
 
 -- | Rule: Yoga.React.component must only be used at the top-level
 -- | This prevents bugs where components are recreated on every render
 topLevelComponentOnlyRule :: Rule
-topLevelComponentOnlyRule = mkRule (RuleId "TopLevelComponentOnly") run
+topLevelComponentOnlyRule = mkVisitorRule (RuleId "TopLevelComponentOnly") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run ctx = foldMapModule visitor
-    where
-    imports = ctx.imports
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr imports }
+  visitor :: RuleContext -> RuleVisitor
+  visitor ctx = defaultMonoidalVisitor { onExpr = checkExpr ctx.imports }
 
   -- The key insight: if we see component in ANY expression context,
   -- it means it's being used in a nested position (not top-level module binding)

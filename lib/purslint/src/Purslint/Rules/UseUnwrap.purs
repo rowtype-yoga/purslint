@@ -6,21 +6,19 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Void (Void)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..))
 
 -- | Rule: unwrap x -> un ?Constructor x
 -- | Suggests replacing unwrap with typed hole to trigger type-directed search
 useUnwrapRule :: Rule
-useUnwrapRule = mkRule (RuleId "UseUnwrap") run
+useUnwrapRule = mkVisitorRule (RuleId "UseUnwrap") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

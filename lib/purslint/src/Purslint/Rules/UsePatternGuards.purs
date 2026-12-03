@@ -13,10 +13,10 @@ import Data.Void (Void)
 import PureScript.CST.Print (printSourceToken)
 import PureScript.CST.Range (rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), GuardedExpr(..), Module, PatternGuard(..), Separated(..), Where(..), Wrapped(..))
 import Purslint.Print (printBinder, printExpr, printExprMultiline)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 
 -- | Rule: Nested case expressions with single match + fallback can use pattern guards
@@ -33,12 +33,10 @@ import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..)
 -- |   Pattern1 | Pattern2 <- expr2 -> result
 -- |   _ -> fallback
 usePatternGuardsRule :: Rule
-usePatternGuardsRule = mkRule (RuleId "UsePatternGuards") run
+usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onExpr = checkExpr }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onExpr = checkExpr }
 
   checkExpr :: Expr Void -> Array LintWarning
   checkExpr expr = case expr of

@@ -8,21 +8,19 @@ import Data.Maybe (Maybe(..))
 import Data.String as String
 import Data.Void (Void)
 import Purslint.Print (printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types as CST
 import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Module, Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
 -- | Rule: foo x = bar x -> foo = bar (top-level eta reduction)
 etaReduceDeclRule :: Rule
-etaReduceDeclRule = mkRule (RuleId "EtaReduceDecl") run
+etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule visitor
-    where
-    visitor = defaultMonoidalVisitor { onDecl = checkDecl }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onDecl = checkDecl }
 
   checkDecl :: Declaration Void -> Array LintWarning
   checkDecl decl = case decl of

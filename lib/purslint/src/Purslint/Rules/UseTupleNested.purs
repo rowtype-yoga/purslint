@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Void (Void)
 import Purslint.Print (printBinder, printExpr, printType)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (foldMapModule)
@@ -18,10 +18,10 @@ import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Module, Proper(
 -- | Type level: Tuple A B -> A /\ B
 -- | Pattern level: Tuple x y -> x /\ y
 useTupleNestedRule :: Rule
-useTupleNestedRule = mkRule (RuleId "UseTupleNested") run
+useTupleNestedRule = mkVisitorRule (RuleId "UseTupleNested") visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx = foldMapModule
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx =
     { onExpr: checkExpr
     , onBinder: checkBinder
     , onType: checkType
