@@ -20,7 +20,6 @@ import Options.Applicative.Builder (defaultPrefs)
 import Options.Applicative.Types (CompletionResult(..), ParserFailure(ParserFailure), ParserResult(..))
 import Options.Applicative.Help.Types (ParserHelp(ParserHelp), renderHelp)
 import Purslint.Config (Config, defaultConfig, filterRules, parseConfig)
-import Purslint.Fix (applyAllFixes)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
@@ -102,7 +101,7 @@ import Purslint.Rules.UseZip (useZipRule)
 import Purslint.Rules.WhenNot (whenNotRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
 import Purslint.Rules.UseTupleNested (useTupleNestedRule)
-import Purslint.Runner (runRules)
+import Purslint.Runner (fixSource, runRules)
 import Purslint.Plugin (Plugin)
 import Purslint.Plugin.Registry as Registry
 import Purslint.Plugin.React as ReactPlugin
@@ -272,8 +271,8 @@ fixFile platform rules filePath = do
   content <- platform.readTextFile filePath
   case runRules rules (SourceCode content) of
     Left err -> pure { messages: [ filePath <> ": " <> err ], warnings: 0 }
-    Right result@(LintResult r) -> do
-      let fixedContent = applyAllFixes content result
+    Right (LintResult r) -> do
+      let fixedContent = fixSource rules content
       let warnings = Array.length r.warnings
       if fixedContent == content then pure { messages: [], warnings }
       else do

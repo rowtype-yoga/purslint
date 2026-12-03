@@ -22,17 +22,16 @@ import Node.Process (lookupEnv)
 import PureScript.CST (RecoveredParserResult(..), parseModule)
 import PureScript.CST.Errors (printParseError)
 import Purslint.App (availableRules)
-import Purslint.Fix (applyAllFixes)
 import Purslint.Rule (Rule)
-import Purslint.Runner (runOnModule, runRules, toVoidModule)
+import Purslint.Runner (fixSource, runOnModule, runRules, toVoidModule)
 import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), SourceCode(..))
 import Test.Spec (Spec, describe, it, pending)
 import Test.Spec.Assertions (fail, shouldEqual)
 import Test.Spec.Reporter.Console (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
 
--- | Every fix purslint offers must leave code that still parses, and applying the fixes
--- | again must change nothing. Checked against a corpus of real PureScript: every file
+-- | Every fix purslint offers must leave code that still parses, and `--fix` must settle:
+-- | running it again must change nothing. Checked against a corpus of real PureScript: every file
 -- | under PURSLINT_CORPUS (colon separated, default lib:bin:test:.spago/p) that parses.
 main :: Effect Unit
 main = do
@@ -62,7 +61,7 @@ fixSafety corpus = do
 fixesOf :: Rule -> Array CorpusFile -> Spec Unit
 fixesOf rule files =
   if Array.null files then pending (name <> ": no corpus file triggers it")
-  else it (name <> " keeps " <> show (Array.length files) <> " file(s) parseable and is stable") do
+  else it (name <> " keeps " <> show (Array.length files) <> " file(s) parseable and settles") do
     problems <- later \_ -> Array.mapMaybe problemAfterFixing files
     unless (Array.null problems) do
       fail (show (Array.length problems) <> " file(s) broken:\n" <> String.joinWith "\n" (Array.take 10 problems))
@@ -74,16 +73,12 @@ fixesOf rule files =
     case parseErrorIn fixed of
       Just error -> Just (file.path <> ": no longer parses: " <> error)
       Nothing
-        | fixWith rule fixed /= fixed -> Just (file.path <> ": a second pass changes it again")
+        | fixWith rule fixed /= fixed -> Just (file.path <> ": still changes after ten passes")
         | otherwise -> Nothing
 
--- | Applies only this rule's fixes, as if it were the only rule enabled.
+-- | Applies only this rule's fixes, as `--fix` would with only this rule enabled.
 fixWith :: Rule -> String -> String
-fixWith rule source = case parseModule source of
-  ParseSucceeded mod -> applyAllFixes source (onlyFrom (runOnModule [ rule ] (toVoidModule mod)))
-  _ -> source
-  where
-  onlyFrom (LintResult result) = LintResult result { warnings = Array.filter (isFrom rule) result.warnings }
+fixWith rule = fixSource [ rule ]
 
 isFrom :: Rule -> LintWarning -> Boolean
 isFrom rule (LintWarning warning) = warning.ruleId == rule.ruleId

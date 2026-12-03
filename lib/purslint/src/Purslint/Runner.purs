@@ -5,12 +5,17 @@ import Prelude
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..))
+import Data.Lazy (Lazy, defer, force)
 import Data.Map as Map
+import Data.Maybe (Maybe(..))
 import Data.Tuple.Nested ((/\))
 import Data.Newtype (un)
 import PureScript.CST (RecoveredParserResult(..), parseModule)
 import PureScript.CST.Errors (printParseError)
-import PureScript.CST.Types (ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..))
+import PureScript.CST.Range (tokensOf)
+import PureScript.CST.Range.TokenList as TokenList
+import PureScript.CST.Types (ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), SourcePos, SourceToken)
+import Purslint.Fix (applyAllFixes)
 import Purslint.Imports (getImportInfo, ImportInfo)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor)
 import PureScript.CST.Traversal (foldMapModule)
@@ -27,6 +32,15 @@ runRules rules (SourceCode source) =
     ParseFailed error -> Left $ describeParseError error
   where
   describeParseError { position, error } = "Parse error at " <> show (position.line + 1) <> ":" <> show (position.column + 1) <> ": " <> printParseError error
+
+-- | Applies the rules' fixes, then again to the result, until the code stops changing:
+-- | a fix can uncover or overlap another one. Gives up after ten passes.
+fixSource :: Array Rule -> String -> String
+fixSource rules = go 10
+  where
+  go passesLeft source = case runRules rules (SourceCode source) of
+    Right result | passesLeft > 0, fixed <- applyAllFixes source result, fixed /= source -> go (passesLeft - 1) fixed
+    _ -> source
 
 -- | Get import info from source code (for debugging)
 getImportsFromSource :: SourceCode -> Either String ImportInfo
@@ -61,7 +75,7 @@ runOnModule rules mod =
   warnings = Array.sortWith positionOfRule (moduleWarnings <> sharedWalkWarnings)
 
   ctx :: RuleContext
-  ctx = { imports: getImportInfo mod }
+  ctx = { imports: getImportInfo mod, tokenBefore: tokenBefore (defer \_ -> TokenList.toArray (tokensOf mod)) }
 
   moduleWarnings = rules # Array.concatMap \rule -> rule.moduleCheck ctx mod
 
@@ -81,6 +95,21 @@ runOnModule rules mod =
   positionOfRule (LintWarning w) = Map.lookup w.ruleId rulePositions
 
   rulePositions = Map.fromFoldable (Array.mapWithIndex (\position rule -> rule.ruleId /\ position) rules)
+
+-- | The last token that ends at or before the position. The module's tokens are only
+-- | listed once a rule asks.
+tokenBefore :: Lazy (Array SourceToken) -> SourcePos -> Maybe SourceToken
+tokenBefore lazyTokens position = Array.index tokens =<< lastEndingBefore 0 (Array.length tokens - 1) Nothing
+  where
+  tokens = force lazyTokens
+  endsBefore token = token.range.end.line < position.line || (token.range.end.line == position.line && token.range.end.column <= position.column)
+  lastEndingBefore low high found
+    | low > high = found
+    | otherwise = do
+        let middle = (low + high) / 2
+        case Array.index tokens middle of
+          Just token | endsBefore token -> lastEndingBefore (middle + 1) high (Just middle)
+          _ -> lastEndingBefore low (middle - 1) found
 
 -- | Get the module name from a parsed module
 getModuleName :: forall e. Module e -> ModuleName
