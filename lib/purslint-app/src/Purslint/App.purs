@@ -5,19 +5,21 @@ import Prelude
 import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Enum (fromEnum)
-import Data.Foldable (for_, sum)
+import Data.Foldable (for_, sum, traverse_)
 import Data.Traversable (traverse)
 import Data.Maybe (Maybe(..))
 import Data.Newtype (unwrap)
 import Data.String.CodeUnits as String
 import Data.Tuple.Nested ((/\))
 import Effect (Effect)
+import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Options.Applicative (Parser, argument, execParserPure, fullDesc, header, help, helper, info, long, many, metavar, progDesc, str, switch, (<**>))
 import Options.Applicative.Builder (defaultPrefs)
 import Options.Applicative.Types (CompletionResult(..), ParserFailure(ParserFailure), ParserResult(..))
 import Options.Applicative.Help.Types (ParserHelp(ParserHelp), renderHelp)
-import Purslint.Config (defaultConfig, filterRules, parseConfig)
+import Purslint.Config (Config, defaultConfig, filterRules, parseConfig)
 import Purslint.Fix (applyAllFixes)
 import Purslint.Rule (Rule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
@@ -213,7 +215,9 @@ allRules =
   ]
 
 
+
 -- | What purslint needs from the operating system, so the same CLI runs on Node and as a Go executable.
+-- | `concurrently` may run its work at the same time, so that work must not log.
 type Platform =
   { arguments :: Effect (Array String)
   , exit :: Int -> Effect Unit
@@ -222,30 +226,59 @@ type Platform =
   , writeTextFile :: String -> String -> Effect Unit
   , listDirectory :: String -> Effect (Array String)
   , isDirectory :: String -> Effect Boolean
+  , concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
   }
 
-run :: Platform -> Effect Unit
+run :: Platform -> Aff Unit
 run platform = do
-  arguments <- platform.arguments
-  maybeCli <- parseFlags platform arguments
+  arguments <- platform.arguments # liftEffect
+  maybeCli <- parseFlags platform arguments # liftEffect
   for_ maybeCli \cli ->
-    if cli.listRules then listRules
-    else if cli.initConfig then initConfig platform
-    else if Array.null cli.paths then showUsage
-    else if cli.fix then fixPaths cli.paths
-    else lintPaths cli.paths
+    if cli.listRules then listRules # liftEffect
+    else if cli.initConfig then initConfig platform # liftEffect
+    else if Array.null cli.paths then showUsage # liftEffect
+    else if cli.fix then void $ checkFiles fixFile cli.paths
+    else do
+      totalWarnings <- checkFiles lintFile cli.paths
+      when (totalWarnings > 0) (failWithTotal totalWarnings # liftEffect)
   where
-  fixPaths paths = do
-    rules <- enabledRules platform
-    void $ sumFor paths (fixPath platform rules)
+  failWithTotal totalWarnings = do
+    log ""
+    log ("Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s")
+    platform.exit 1
 
-  lintPaths paths = do
-    rules <- enabledRules platform
-    totalWarnings <- sumFor paths (lintPath platform rules)
-    when (totalWarnings > 0) do
-      log ""
-      log $ "Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s"
-      platform.exit 1
+  checkFiles check paths = do
+    rules <- enabledRules platform # liftEffect
+    files <- Array.concat <$> traverse (pursFilesAt platform) paths # liftEffect
+    reports <- platform.concurrently (check platform rules) files
+    for_ reports (traverse_ log <<< _.messages) # liftEffect
+    pure (sum (_.warnings <$> reports))
+
+-- | What checking one file found: the lines to print for it and how many warnings it had.
+type FileReport = { messages :: Array String, warnings :: Int }
+
+lintFile :: Platform -> Array Rule -> String -> Effect FileReport
+lintFile platform rules filePath = do
+  content <- platform.readTextFile filePath
+  pure case runRules rules (SourceCode content) of
+    Left err -> { messages: [ filePath <> ": " <> err ], warnings: 0 }
+    Right (LintResult result) ->
+      { messages: formatWarning filePath <$> result.warnings
+      , warnings: Array.length result.warnings
+      }
+
+fixFile :: Platform -> Array Rule -> String -> Effect FileReport
+fixFile platform rules filePath = do
+  content <- platform.readTextFile filePath
+  case runRules rules (SourceCode content) of
+    Left err -> pure { messages: [ filePath <> ": " <> err ], warnings: 0 }
+    Right result@(LintResult r) -> do
+      let fixedContent = applyAllFixes content result
+      let warnings = Array.length r.warnings
+      if fixedContent == content then pure { messages: [], warnings }
+      else do
+        platform.writeTextFile filePath fixedContent
+        pure { messages: [ filePath <> ": fixed " <> show warnings <> " issue(s)" ], warnings }
 
 enabledRules :: Platform -> Effect (Array Rule)
 enabledRules platform = do
@@ -254,48 +287,13 @@ enabledRules platform = do
   where
   pluginRules = Registry.getEnabledRules [ "yoga-react", "yoga-postgres" ] registry
 
-loadConfig :: Platform -> Effect _
+loadConfig :: Platform -> Effect Config
 loadConfig platform = do
   hasConfig <- platform.fileExists configFile
   if hasConfig then parseConfig <$> platform.readTextFile configFile
   else pure defaultConfig
 
-lintPath :: Platform -> Array Rule -> String -> Effect Int
-lintPath platform rules path = do
-  files <- pursFilesAt platform path
-  sumFor files (lintFile platform rules)
-
-fixPath :: Platform -> Array Rule -> String -> Effect Int
-fixPath platform rules path = do
-  files <- pursFilesAt platform path
-  sumFor files (fixFile platform rules)
-
-lintFile :: Platform -> Array Rule -> String -> Effect Int
-lintFile platform rules filePath = do
-  content <- platform.readTextFile filePath
-  case runRules rules (SourceCode content) of
-    Left err -> do
-      log $ filePath <> ": " <> err
-      pure 0
-    Right (LintResult result) -> do
-      for_ result.warnings (log <<< formatWarning filePath)
-      pure (Array.length result.warnings)
-
-fixFile :: Platform -> Array Rule -> String -> Effect Int
-fixFile platform rules filePath = do
-  content <- platform.readTextFile filePath
-  case runRules rules (SourceCode content) of
-    Left err -> do
-      log $ filePath <> ": " <> err
-      pure 0
-    Right result@(LintResult r) -> do
-      let fixedContent = applyAllFixes content result
-      when (fixedContent /= content) do
-        platform.writeTextFile filePath fixedContent
-        log $ filePath <> ": fixed " <> show (Array.length r.warnings) <> " issue(s)"
-      pure (Array.length r.warnings)
-
--- | A file stands for itself; a directory for every .purs file below it, skipping hidden directories, node_modules and .spago.
+-- | A file stands for itself; a directory for every .purs file below it, skipping hidden directories and node_modules.
 pursFilesAt :: Platform -> String -> Effect (Array String)
 pursFilesAt platform path = do
   directory <- platform.isDirectory path
@@ -314,9 +312,6 @@ findPursFiles platform dir = do
     else pure (if String.takeRight 5 entry == ".purs" then [ path ] else [])
 
   ignored entry = String.take 1 entry == "." || entry == "node_modules"
-
-sumFor :: forall a. Array a -> (a -> Effect Int) -> Effect Int
-sumFor items count = sum <$> traverse count items
 
 formatRange :: { start :: { line :: Int, column :: Int }, end :: { line :: Int, column :: Int } } -> String
 formatRange r = show (r.start.line + 1) <> ":" <> show (r.start.column + 1) <> "-" <> show (r.end.line + 1) <> ":" <> show (r.end.column + 1)

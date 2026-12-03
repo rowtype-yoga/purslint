@@ -5,6 +5,8 @@ package:
     - either
     - exceptions
     - go-os
+    - go-io
+    - aff
     - newtype
     - prelude
     - purslint-app

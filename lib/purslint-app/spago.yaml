@@ -2,6 +2,7 @@ package:
   name: purslint-app
   dependencies:
     - arrays
+    - aff
     - console
     - effect
     - either

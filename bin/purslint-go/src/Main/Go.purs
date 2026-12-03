@@ -5,14 +5,18 @@ import Prelude
 import Data.Either (Either, either)
 import Data.Newtype (un)
 import Effect (Effect)
+import Effect.Aff (Aff, launchAff_)
 import Effect.Exception (throw)
 import Go.FilePath (FilePath(..))
+import Go.IO (toAff)
+import Go.IO.Async (mapConcurrently)
+import Go.IO.Internal as IO
 import Go.OS (Arg(..), ExitCode(..), FSError)
 import Go.OS as OS
 import Purslint.App as App
 
 main :: Effect Unit
-main = App.run
+main = launchAff_ $ App.run
   { arguments
   , exit: OS.exit <<< ExitCode
   , fileExists: OS.exists <<< FilePath
@@ -20,6 +24,7 @@ main = App.run
   , writeTextFile
   , listDirectory
   , isDirectory
+  , concurrently
   }
   where
   arguments = map (un Arg) <$> OS.args
@@ -31,6 +36,9 @@ main = App.run
   listDirectory path = do
     entries <- OS.readDir (FilePath path) >>= orThrow
     pure (un FilePath <<< OS.entryName <$> entries)
+
+  concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
+  concurrently check files = toAff (mapConcurrently (IO.IO <<< check) files)
 
   isDirectory path = either (const false) OS.isDir <$> OS.stat (FilePath path)
 
