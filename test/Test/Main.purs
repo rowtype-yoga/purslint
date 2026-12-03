@@ -2016,6 +2016,18 @@ flattenCaseTests =
   , assertWarningCount "FlattenCase: different fallbacks" [ flattenCaseRule ]
       (withPrelude "foo x y = case x of\n  Just a -> case y of\n    Just b -> a + b\n    _ -> 1\n  _ -> 0")
       0
+  , assertWarningCount "FlattenCase: inner scrutinee uses what the outer pattern binds" [ flattenCaseRule ]
+      (withPrelude "foo x = case x of\n  Just a -> case a of\n    Just b -> b\n    _ -> 0\n  _ -> 0")
+      0
+  , assertWarningCount "FlattenCase: inner scrutinee is a call, which case x, y would evaluate up front" [ flattenCaseRule ]
+      (withPrelude "foo x y = case x of\n  Just a -> case expensive y of\n    Just b -> a + b\n    _ -> 0\n  _ -> 0")
+      0
+  , assertWarningCount "FlattenCase: fallback uses a name the outer pattern binds" [ flattenCaseRule ]
+      (withPrelude "foo x y a = case x of\n  Just a -> case y of\n    Just b -> a + b\n    _ -> a\n  _ -> a")
+      0
+  , assertSuggestion "FlattenCase: field of a variable may be flattened" [ flattenCaseRule ]
+      (withPrelude "foo x r = case x of\n  Just a -> case r.y of\n    Just b -> a + b\n    _ -> 0\n  _ -> 0")
+      "case x, r.y of\n  Just a, Just b -> a + b\n  _, _ -> 0"
   ]
 
 -- ============================================================================
