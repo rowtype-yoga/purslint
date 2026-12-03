@@ -4,7 +4,6 @@ import Prelude
 
 import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..))
 import Data.Tuple (fst, snd)
 import Data.Tuple.Nested (type (/\), (/\))
 import Data.Newtype (un)
@@ -49,18 +48,20 @@ getModuleNames (SourceCode source) =
       Name { name: ModuleName n } -> n
 
 -- | Run rules on a successfully parsed module.
--- | Rules with a visitor share one walk of the module; the rest walk it themselves.
+-- | Each rule first looks at the module as a whole; then all visitors share one walk of it.
 -- | Warnings come out rule by rule, in the order the rules are given.
 runOnModule :: Array Rule -> Module Void -> LintResult
 runOnModule rules mod =
   LintResult { warnings, moduleName: getModuleName mod }
   where
-  warnings = snd <$> Array.sortWith fst (sharedWalkWarnings <> ownWalkWarnings)
+  warnings = snd <$> Array.sortWith fst (moduleWarnings <> sharedWalkWarnings)
 
   ctx :: RuleContext
   ctx = { imports: getImportInfo mod }
 
   numberedRules = Array.mapWithIndex (/\) rules
+
+  moduleWarnings = numberedRules # Array.concatMap \(index /\ rule) -> (index /\ _) <$> rule.moduleCheck ctx mod
 
   visitors = numberedRules # Array.mapMaybe \(index /\ rule) -> rule.visitor <#> \visitor -> index /\ visitor ctx
 
@@ -71,10 +72,6 @@ runOnModule rules mod =
     , onType: atEachVisitor _.onType
     }
     mod
-
-  ownWalkWarnings = numberedRules # Array.concatMap \(index /\ rule) -> case rule.visitor of
-    Nothing -> (index /\ _) <$> rule.run ctx mod
-    Just _ -> []
 
   atEachVisitor :: forall node. (RuleVisitor -> node -> Array LintWarning) -> node -> Array (Int /\ LintWarning)
   atEachVisitor onNode node = visitors # Array.concatMap \(index /\ visitor) -> (index /\ _) <$> onNode visitor node

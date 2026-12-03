@@ -7,19 +7,17 @@ import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
 import Data.Void (Void)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Declaration(..), DoStatement(..), Expr(..), Guarded(..), Ident(..), LetBinding(..), Module, QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
 topLevelComponentOnlyRule :: Rule
-topLevelComponentOnlyRule = mkRule (RuleId "TopLevelComponentOnly") run
+topLevelComponentOnlyRule = mkVisitorRule (RuleId "TopLevelComponentOnly") visitor
   where
-  run :: _ -> Module Void -> Array LintWarning
-  run _ mod = foldMapModule visitor mod
-    where
-    visitor = defaultMonoidalVisitor { onDecl = checkDecl }
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onDecl = checkDecl }
 
   checkDecl :: Declaration Void -> Array LintWarning
   checkDecl decl = case decl of

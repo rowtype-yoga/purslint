@@ -5,7 +5,6 @@ import Prelude
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo)
 import Purslint.Types (LintWarning, RuleId)
-import PureScript.CST.Traversal (foldMapModule)
 import PureScript.CST.Types (Binder, Declaration, Expr, Module, Type)
 import Data.Void (Void)
 
@@ -22,18 +21,23 @@ type RuleVisitor =
   , onType :: Type Void -> Array LintWarning
   }
 
--- | A lint rule that can analyze a CST module and produce warnings.
--- | A rule with a `visitor` can share one walk of the module with every other such rule.
+-- | A lint rule: what it finds looking at the module as a whole, then what its visitor finds
+-- | at each node. The runner walks the module once for all visitors.
 type Rule =
   { ruleId :: RuleId
-  , run :: RuleContext -> Module Void -> Array LintWarning
+  , moduleCheck :: RuleContext -> Module Void -> Array LintWarning
   , visitor :: Maybe (RuleContext -> RuleVisitor)
   }
 
 -- | Create a rule that looks at the whole module at once
 mkRule :: RuleId -> (RuleContext -> Module Void -> Array LintWarning) -> Rule
-mkRule ruleId run = { ruleId, run, visitor: Nothing }
+mkRule ruleId moduleCheck = { ruleId, moduleCheck, visitor: Nothing }
 
 -- | Create a rule that looks at one node of the module at a time
 mkVisitorRule :: RuleId -> (RuleContext -> RuleVisitor) -> Rule
-mkVisitorRule ruleId visitor = { ruleId, run: foldMapModule <<< visitor, visitor: Just visitor }
+mkVisitorRule ruleId visitor = { ruleId, moduleCheck: mempty, visitor: Just visitor }
+
+-- | Create a rule that looks at the whole module and at each of its nodes
+mkModuleAndVisitorRule :: RuleId -> (RuleContext -> Module Void -> Array LintWarning) -> (RuleContext -> RuleVisitor) -> Rule
+mkModuleAndVisitorRule ruleId moduleCheck visitor = { ruleId, moduleCheck, visitor: Just visitor }
+

@@ -12,12 +12,12 @@ import Data.Tuple (Tuple(..))
 import Data.Tuple.Nested ((/\))
 import Data.Void (Void, absurd)
 import Purslint.Print (printBinder, printExpr)
-import Purslint.Rule (Rule, RuleContext, mkRule)
+import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkModuleAndVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Print (printToken)
 import PureScript.CST.Range (rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Comment(..), Declaration(..), Expr, Guarded(..), GuardedExpr(..), Ident(..), LetBinding(..), LineFeed(..), Module(..), ModuleBody(..), Name(..), SourceToken, ValueBindingFields, Where(..))
 
 -- | Rule: Functions with multiple clauses where the name repeats can use case _ of
@@ -31,18 +31,13 @@ import PureScript.CST.Types (Binder(..), Comment(..), Declaration(..), Expr, Gua
 -- |   x -> expr1
 -- |   y -> expr2
 useCaseOfRule :: Rule
-useCaseOfRule = mkRule (RuleId "UseCaseOf") run
+useCaseOfRule = mkModuleAndVisitorRule (RuleId "UseCaseOf") topLevelClauses visitor
   where
-  run :: RuleContext -> Module Void -> Array LintWarning
-  run _ctx mod@(Module m) =
-    let
-      ModuleBody body = m.body
-      topLevelWarnings = groupByName body.decls # Array.concatMap (checkGroup 0)
-      nestedWarnings = foldMapModule visitor mod
-    in
-      topLevelWarnings <> nestedWarnings
-    where
-    visitor = defaultMonoidalVisitor { onDecl = checkDecl }
+  topLevelClauses :: RuleContext -> Module Void -> Array LintWarning
+  topLevelClauses _ctx (Module { body: ModuleBody body }) = groupByName body.decls # Array.concatMap (checkGroup 0)
+
+  visitor :: RuleContext -> RuleVisitor
+  visitor _ctx = defaultMonoidalVisitor { onDecl = checkDecl }
 
   -- Check where bindings in declarations
   checkDecl :: Declaration Void -> Array LintWarning
