@@ -2,18 +2,6 @@ package:
   name: purslint-cli
   dependencies:
     - arrays
-    - console
     - effect
-    - either
-    - foldable-traversable
-    - maybe
-    - newtype
-    - optparse
     - prelude
-    - purslint
-    - purslint-plugin-react
-    - purslint-plugin-yoga-postgres
-    - strings
-    - node-buffer
-    - node-fs
-    - node-process
+    - purslint-app

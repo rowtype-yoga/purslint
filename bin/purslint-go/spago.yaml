@@ -1,0 +1,12 @@
+package:
+  name: purslint-go
+  dependencies:
+    - effect
+    - either
+    - exceptions
+    - go-os
+    - newtype
+    - prelude
+    - purslint-app
+  run:
+    main: Main.Go

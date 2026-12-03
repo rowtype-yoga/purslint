@@ -2,6 +2,12 @@ workspace:
   packageSet:
     registry: 71.0.0
   extraPackages:
+    go-os:
+      path: ../purescript-golang/packages/go-os
+    go-io:
+      path: ../purescript-golang/packages/go-io
+    go-bytes:
+      path: ../purescript-golang/packages/go-bytes
     golden-test:
       path: ../purescript-golden-test
     yoga-json:

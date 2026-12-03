@@ -10,12 +10,13 @@
   "scripts": {
     "build:cli": "spago build -p purslint-cli --output output-cli",
     "build:lsp": "spago build -p purslint-lsp --output output-lsp",
+    "build:go": "googoo build -p purslint-go",
     "build": "npm run build:cli && npm run build:lsp",
     "bundle:cli": "purs-backend-es bundle-app --corefn-dir output-cli --main Main --platform node --to dist/purslint.js --int-tags",
     "bundle:lsp": "purs-backend-es bundle-app --corefn-dir output-lsp --main Main.LSP --platform node --to dist/purslint-lsp.js --int-tags",
     "bundle": "npm run bundle:cli && npm run bundle:lsp",
     "dist": "npm run build && npm run bundle",
-    "test": "spago test",
+    "test": "spago test -p purslint-tests",
     "test:vscode": "cd vscode-extension && npm test",
     "test:all": "npm test && npm run test:vscode"
   },

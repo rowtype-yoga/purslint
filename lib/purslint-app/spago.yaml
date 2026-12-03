@@ -1,0 +1,18 @@
+package:
+  name: purslint-app
+  dependencies:
+    - arrays
+    - console
+    - effect
+    - either
+    - enums
+    - foldable-traversable
+    - maybe
+    - newtype
+    - optparse
+    - prelude
+    - purslint
+    - purslint-plugin-react
+    - purslint-plugin-yoga-postgres
+    - strings
+    - tuples
