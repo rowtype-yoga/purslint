@@ -2,7 +2,6 @@ module Purslint.Rules.UseTraverse where
 
 import Prelude
 
-import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
@@ -12,8 +11,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Wrapped(..))
-import Data.Void (Void)
+import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: sequenceA (map f x) -> traverse f x
 -- | Also handles: sequence (map f x) -> mapM f x (for Monads)

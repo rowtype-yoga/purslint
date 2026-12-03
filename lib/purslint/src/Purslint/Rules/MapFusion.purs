@@ -5,14 +5,13 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: map f (map g x) -> map (f <<< g) x
 -- | Also: f <$> (g <$> x) -> (f <<< g) <$> x

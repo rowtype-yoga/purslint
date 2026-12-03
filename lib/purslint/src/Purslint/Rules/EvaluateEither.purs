@@ -10,7 +10,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..), Proper(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Either constant folding rules:
 -- | - either f g (Left x) -> f x

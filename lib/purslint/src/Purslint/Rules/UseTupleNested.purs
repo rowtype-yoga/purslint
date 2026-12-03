@@ -1,16 +1,15 @@
 module Purslint.Rules.UseTupleNested where
 
 import Prelude
+import Prim hiding (Type)
 
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Print (printBinder, printExpr, printType)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (foldMapModule)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Module, Proper(..), QualifiedName(..), Type(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Proper(..), QualifiedName(..), Type(..))
 
 -- | Rule: Rewrite Tuple a b to a /\ b at both type and value level
 -- |

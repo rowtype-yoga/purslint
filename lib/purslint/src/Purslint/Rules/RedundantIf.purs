@@ -3,14 +3,13 @@ module Purslint.Rules.RedundantIf where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Module)
+import PureScript.CST.Types (Expr(..))
 
 -- | Rule: if a then true else false -> a
 -- | Also: if a then false else true -> not a

@@ -2,15 +2,13 @@ module Purslint.Rules.TopLevelComponentOnly where
 
 import Prelude
 
-import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..))
+import PureScript.CST.Types (Expr(..), Ident(..), QualifiedName(..))
 
 -- | Rule: Yoga.React.component must only be used at the top-level
 -- | This prevents bugs where components are recreated on every render

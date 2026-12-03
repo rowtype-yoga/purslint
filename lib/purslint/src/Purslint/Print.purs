@@ -1,15 +1,14 @@
 module Purslint.Print where
 
 import Prelude
+import Prim hiding (Type)
 
-import Data.Array as Array
 import Data.Foldable (foldl, foldMap)
 import Data.Maybe (Maybe(..))
 import Data.String as String
 import Data.String.Regex (regex, replace)
 import Data.String.Regex.Flags (global)
 import Data.Either (either)
-import Data.Void (Void)
 import PureScript.CST.Print (printToken, printSourceToken)
 import PureScript.CST.Range (tokensOf)
 import PureScript.CST.Range.TokenList as TokenList

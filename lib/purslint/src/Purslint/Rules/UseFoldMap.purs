@@ -14,7 +14,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Ident(..), Module, Name(..), Proper(..), QualifiedName(..), Separated(..), Where(..), Wrapped(..), AppSpine(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Guarded(..), Ident(..), Name(..), Proper(..), QualifiedName(..), Separated(..), Where(..), Wrapped(..))
 
 -- | Rule: case mx of Nothing -> mempty; Just x -> f x  -->  foldMap f mx
 -- | Also: case mx of Nothing -> ""; Just x -> f x  -->  foldMap f mx (String is Monoid)

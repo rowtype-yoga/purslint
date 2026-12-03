@@ -10,7 +10,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Module, Name(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Name(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: \x -> f x -> f (eta reduction)
 -- | Detects simple lambda functions that can be eta reduced

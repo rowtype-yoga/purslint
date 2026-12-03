@@ -6,15 +6,13 @@ import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
-import Data.Newtype (unwrap)
 import Data.String as String
 import Data.Tuple (Tuple(..))
-import Data.Void (Void)
 import PureScript.CST.Print (printSourceToken)
 import PureScript.CST.Range (rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), GuardedExpr(..), Module, PatternGuard(..), Separated(..), Where(..), Wrapped(..))
+import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), GuardedExpr(..), PatternGuard(..), Separated(..), Where(..))
 import Purslint.Print (printBinder, printExpr, printExprMultiline)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))

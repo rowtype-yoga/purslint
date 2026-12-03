@@ -11,7 +11,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Ident(..), Module, Operator(..), QualifiedName(..), Proper(..), Wrapped(..))
+import PureScript.CST.Types (Expr(..), Ident(..), Operator(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Alternative law rules:
 -- | - empty <|> x -> x (left identity)

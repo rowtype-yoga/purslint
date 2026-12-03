@@ -4,14 +4,12 @@ import Prelude
 
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
-import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
+import Purslint.Imports (ImportInfo)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Module, Name(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Name(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: \x y -> f (g x) (g y) -> on f g
 useOnRule :: Rule
@@ -35,7 +33,7 @@ useOnRule = mkVisitorRule (RuleId "UseOn") visitor
   unwrapParens e = e
 
   checkOnBody :: ImportInfo -> Expr Void -> String -> String -> Expr Void -> Array LintWarning
-  checkOnBody imports fullExpr x y body =
+  checkOnBody _imports fullExpr x y body =
     case body of
       ExprApp fnExpr args ->
         case fnExpr, NEA.toArray args of

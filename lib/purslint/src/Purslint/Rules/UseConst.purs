@@ -7,14 +7,13 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Monoid (power)
 import Data.String as String
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr, printExprMultiline)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..), Module)
+import PureScript.CST.Types (Binder(..), Expr(..))
 
 -- | Rule: \_ -> y -> const y
 -- | Only triggers when the binder is a simple unused variable

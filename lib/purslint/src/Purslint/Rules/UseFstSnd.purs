@@ -4,12 +4,11 @@ import Prelude
 
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Module, Name(..), Proper(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Name(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: \(Tuple x y) -> x -> fst
 -- | Also: \(Tuple x y) -> y -> snd

@@ -3,7 +3,7 @@ module Purslint.Config where
 import Prelude
 import Data.Array (notElem)
 import Data.Array as Array
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..))
 import Data.String as String
 import Foreign (Foreign)
 import Purslint.Types (RuleId(..))

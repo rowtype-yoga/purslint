@@ -11,7 +11,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Module, Operator(..), QualifiedName(..))
+import PureScript.CST.Types (Expr(..), Operator(..), QualifiedName(..))
 
 -- | Constant folding for boolean expressions:
 -- | - true && x -> x

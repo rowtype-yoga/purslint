@@ -10,11 +10,12 @@ import Data.String as String
 import Data.Tuple (Tuple(..))
 import Purslint.Layout (commentCount, printNodeAt)
 import Purslint.Print (printBinder, printExpr)
+import Purslint.Variables (boundBy, variablesIn)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapBinder, foldMapExpr)
-import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Ident(..), Name(..), QualifiedName(..), RecordLabeled(..), Separated(..), Where(..), Wrapped(..))
+import PureScript.CST.Traversal (defaultMonoidalVisitor)
+import PureScript.CST.Types (Binder(..), Expr(..), Guarded(..), Ident(..), QualifiedName(..), Separated(..), Where(..), Wrapped(..))
 
 -- | Rule: Nested case expressions with same fallback can use tuple patterns
 -- |
@@ -117,21 +118,3 @@ flattenCaseRule = mkVisitorRule (RuleId "FlattenCase") visitor
     ExprRecordAccessor { expr } -> simpleVariable expr
     ExprParens (Wrapped { value }) -> simpleVariable value
     _ -> Nothing
-
-  variablesIn = foldMapExpr defaultMonoidalVisitor
-    { onExpr = case _ of
-        ExprIdent (QualifiedName { module: Nothing, name: Ident name }) -> [ name ]
-        _ -> []
-    }
-
-  boundBy = foldMapBinder defaultMonoidalVisitor
-    { onBinder = case _ of
-        BinderVar (Name { name: Ident name }) -> [ name ]
-        BinderNamed (Name { name: Ident name }) _ _ -> [ name ]
-        BinderRecord (Wrapped { value: Just (Separated { head, tail }) }) -> Array.mapMaybe pun (Array.cons head (map (\(Tuple _ field) -> field) tail))
-        _ -> []
-    }
-
-  pun = case _ of
-    RecordPun (Name { name: Ident name }) -> Just name
-    RecordField _ _ _ -> Nothing

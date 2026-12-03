@@ -3,13 +3,12 @@ module Purslint.Rules.UseHead where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Ident(..), IntValue(..), Module, Operator(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (Expr(..), IntValue(..), Operator(..), QualifiedName(..), Wrapped(..))
 import Data.Array.NonEmpty as NEA
 import Data.Tuple (Tuple(..))
 
@@ -23,7 +22,7 @@ useHeadRule = mkVisitorRule (RuleId "UseHead") visitor
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of
     -- Match: xs !! 0
-    ExprOp lhs ops
+    ExprOp _lhs ops
       | hasValue imports "head" ->
         case NEA.toArray ops of
           [Tuple (QualifiedName { name: Operator "!!" }) rhs] ->

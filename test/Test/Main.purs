@@ -92,8 +92,7 @@ import Purslint.Rules.UsePatternGuards (usePatternGuardsRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
 import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Rule (Rule)
-import Purslint.Runner (runRules, getImportsFromSource, getModuleNames)
-import Purslint.Imports (hasValue, isPreludeModule)
+import Purslint.Runner (runRules)
 import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), SourceCode(..), Suggestion(..))
 
 -- | Simple test framework
@@ -490,6 +489,12 @@ etaReduceDeclTests =
   -- Negative cases
   , assertWarningCount "EtaReduceDecl: no fire on foo x = bar x x" [ etaReduceDeclRule ]
       (withPrelude "foo x = bar x x")
+      0
+  , assertWarningCount "EtaReduceDecl: no fire when the parameter is used inside an operator argument" [ etaReduceDeclRule ]
+      (withPrelude "takeRight n s = drop (length s - n) s")
+      0
+  , assertWarningCount "EtaReduceDecl: no fire when the parameter is used as a record pun" [ etaReduceDeclRule ]
+      (withPrelude "wrap x = f { x } x")
       0
   , assertWarningCount "EtaReduceDecl: no fire on foo x = x" [ etaReduceDeclRule ]
       (withPrelude "foo x = x")

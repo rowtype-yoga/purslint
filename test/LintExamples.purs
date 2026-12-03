@@ -2,12 +2,10 @@ module Test.LintExamples where
 
 import Prelude
 
-import Control.Monad (join)
-import Data.Foldable (class Foldable, all, and, any, elem, fold, foldMap, length, null, or)
-import Data.Maybe (Maybe, fromMaybe, isJust, isNothing, maybe)
-import Data.Monoid (class Monoid, mempty)
+import Data.Foldable (class Foldable, and, elem, foldMap, length, or)
+import Data.Maybe (Maybe, maybe)
 import Data.Traversable (class Traversable, sequence, traverse)
-import Data.Tuple (Tuple(..), fst, snd)
+import Data.Tuple (Tuple(..))
 
 -- ============================================================================
 -- MapIdentity: map identity x -> x
@@ -131,7 +129,7 @@ redundantBind2 x f = pure x >>= f
 
 -- | let x = y in z -> z where x = y
 letToWhere1 :: Int -> Int -> Int
-letToWhere1 y z = let x = y in z
+letToWhere1 y z = let x = y in z + x
 
 -- | Multiple let bindings
 letToWhere2 :: Int -> Int

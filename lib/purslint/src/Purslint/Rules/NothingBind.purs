@@ -5,13 +5,12 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasOp)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Ident(..), Module, Operator(..), Proper(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (Expr(..), Ident(..), Operator(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: Nothing >>= f -> Nothing
 -- | Also: f =<< Nothing -> Nothing

@@ -5,15 +5,13 @@ import Prelude
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Data.String as String
-import Data.Void (Void)
 import Purslint.Print (printExpr)
+import Purslint.Variables (variablesIn)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types as CST
-import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Module, Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
 -- | Rule: foo x = bar x -> foo = bar (top-level eta reduction)
 etaReduceDeclRule :: Rule
@@ -42,9 +40,8 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
     , argsArr <- NEA.toArray args
     , Just (AppTerm (ExprIdent (QualifiedName { name: Ident argName }))) <- Array.last argsArr
     , argName == paramName
-    , not mentionsParam paramName fn
     , remainingArgs <- Array.dropEnd 1 argsArr
-    , not (Array.any (checkArgMentions paramName) remainingArgs)
+    , not (Array.elem paramName (variablesIn (withoutLastArgument fn remainingArgs)))
     , newRhs <-
         if Array.null remainingArgs then printExpr fn
         else printExpr fn <> " " <> Array.intercalate " " (map printAppSpine remainingArgs)
@@ -67,22 +64,12 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
   printAppSpine (AppTerm e) = printExpr e
   printAppSpine (AppType _ _) = "@_"
 
-  checkArgMentions :: String -> AppSpine Expr Void -> Boolean
-  checkArgMentions name (AppTerm e) = mentionsParam name e
-  checkArgMentions _ _ = false
+  -- | The body with its last argument gone: the parameter must not appear in it.
+  withoutLastArgument :: Expr Void -> Array (AppSpine Expr Void) -> Expr Void
+  withoutLastArgument fn remainingArgs = case NEA.fromArray remainingArgs of
+    Just args -> ExprApp fn args
+    Nothing -> fn
 
   unwrapParens :: Expr Void -> Expr Void
   unwrapParens (ExprParens (Wrapped { value })) = unwrapParens value
   unwrapParens e = e
-
-  -- Check if expression mentions the parameter
-  mentionsParam :: String -> Expr Void -> Boolean
-  mentionsParam name (ExprIdent (QualifiedName { name: Ident n })) = n == name
-  mentionsParam name (ExprApp fn args) =
-    mentionsParam name fn || Array.any (checkArg name) (NEA.toArray args)
-  mentionsParam name (ExprParens (Wrapped { value })) = mentionsParam name value
-  mentionsParam _ _ = false
-
-  checkArg :: String -> AppSpine Expr Void -> Boolean
-  checkArg name (AppTerm e) = mentionsParam name e
-  checkArg _ _ = false

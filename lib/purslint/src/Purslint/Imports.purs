@@ -8,8 +8,7 @@ import Data.Maybe (Maybe(..))
 import Data.Set (Set)
 import Data.Set as Set
 import Data.Tuple (Tuple(..), snd)
-import Data.Void (Void)
-import PureScript.CST.Types (DelimitedNonEmpty(..), Import(..), ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), Ident(..), Operator(..), Separated(..), Wrapped(..))
+import PureScript.CST.Types (DelimitedNonEmpty, Ident(..), Import(..), ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), Operator(..), Separated(..), Wrapped(..))
 
 -- | Information about what's imported from which module
 type ImportInfo =

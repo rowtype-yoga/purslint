@@ -3,14 +3,13 @@ module Purslint.Rules.UseGuardMaybe where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Expr(..), Ident(..), Module, QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: if c then Just x else Nothing -> guard c $> x
 useGuardMaybeRule :: Rule

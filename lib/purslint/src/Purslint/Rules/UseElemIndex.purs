@@ -5,14 +5,13 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue, hasOp)
 import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Module, Name(..), Operator(..), QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Name(..), Operator(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: findIndex (== a) -> elemIndex a
 -- | Also: findIndex (\x -> x == a) -> elemIndex a
@@ -86,10 +85,10 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
       -- Sections are tricky to parse, skip for now
       Nothing
     -- Operator section in parens: (== a)
-    ExprOp lhs ops
+    ExprOp _lhs ops
       | hasOp imports "==" ->
         case NEA.toArray ops of
-          [Tuple (QualifiedName { name: Operator "==" }) rhs] ->
+          [Tuple (QualifiedName { name: Operator "==" }) _rhs] ->
             -- This would be `lhs == rhs`, not a section
             -- Sections appear differently
             Nothing

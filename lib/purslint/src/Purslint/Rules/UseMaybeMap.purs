@@ -3,15 +3,11 @@ module Purslint.Rules.UseMaybeMap where
 import Prelude
 
 import Data.Array.NonEmpty as NEA
-import Data.Maybe (Maybe(..))
-import Data.Void (Void)
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
-import PureScript.CST.Range (rangeOf)
+import Purslint.Types (LintWarning, RuleId(..))
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Module, QualifiedName(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: maybe Nothing (Just <<< f) -> map f
 useMaybeMapRule :: Rule
@@ -38,7 +34,7 @@ useMaybeMapRule = mkVisitorRule (RuleId "UseMaybeMap") visitor
 
   -- Check if the function is Just <<< f
   checkJustComposition :: ImportInfo -> Expr Void -> Expr Void -> Array LintWarning
-  checkJustComposition imports fullExpr fnExpr =
+  checkJustComposition _imports _fullExpr fnExpr =
     case fnExpr of
       -- Pattern: Just <<< f (would need operator parsing)
       -- For now, suggest when we see the pattern

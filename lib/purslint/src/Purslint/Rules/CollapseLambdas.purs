@@ -11,7 +11,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Module, Name(..))
+import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Name(..))
 
 -- | Rule: \x -> \y -> body -> \x y -> body
 collapseLambdasRule :: Rule

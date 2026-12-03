@@ -6,12 +6,11 @@ import Data.Array.NonEmpty as NEA
 import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
-import Data.Void (Void)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Declaration(..), DoStatement(..), Expr(..), Guarded(..), Ident(..), LetBinding(..), Module, QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Declaration(..), DoStatement(..), Expr(..), Guarded(..), Ident(..), LetBinding(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
 topLevelComponentOnlyRule :: Rule
 topLevelComponentOnlyRule = mkVisitorRule (RuleId "TopLevelComponentOnly") visitor

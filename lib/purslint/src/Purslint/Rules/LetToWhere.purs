@@ -13,10 +13,10 @@ import Data.Tuple.Nested ((/\))
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Print (printToken)
-import PureScript.CST.Range (class RangeOf, rangeOf, tokensOf)
+import PureScript.CST.Range (rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Comment(..), Declaration(..), Expr(..), Guarded(..), LetBinding, LineFeed(..), Module, SourceToken, Where(..))
+import PureScript.CST.Types (Comment(..), Declaration(..), Expr(..), Guarded(..), LetBinding, LineFeed(..), SourceToken, Where(..))
 
 -- | Rule: let x = y in z -> z where x = y
 -- | Suggests replacing let...in expressions with where clauses
@@ -38,7 +38,7 @@ letToWhereRule = mkVisitorRule (RuleId "LetToWhere") visitor
     _ -> []
 
   mkWarning :: Where Void -> Expr Void -> Maybe _ -> Array LintWarning
-  mkWarning wh expr existingBindings = case expr of
+  mkWarning _wh expr existingBindings = case expr of
     ExprLet letIn ->
       let
         -- Target indent is where the let expression starts

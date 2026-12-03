@@ -1,7 +1,7 @@
 module Purslint.LSP.Types where
 
 import Prelude
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe)
 import Effect.Aff (Aff)
 
 type Position = { line :: Int, column :: Int }

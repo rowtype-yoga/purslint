@@ -5,8 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
-import Data.Monoid (power)
-import Data.Newtype (un, unwrap)
+import Data.Newtype (un)
 import Data.String as String
 import Data.String.CodeUnits as StringCU
 import PureScript.CST.Types (SourceRange)
