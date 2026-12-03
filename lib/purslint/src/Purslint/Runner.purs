@@ -4,8 +4,8 @@ import Prelude
 
 import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Tuple (fst, snd)
-import Data.Tuple.Nested (type (/\), (/\))
+import Data.Map as Map
+import Data.Tuple.Nested ((/\))
 import Data.Newtype (un)
 import PureScript.CST (RecoveredParserResult(..), parseModule)
 import PureScript.CST.Errors (printParseError)
@@ -13,7 +13,7 @@ import PureScript.CST.Types (ImportDecl(..), Module(..), ModuleHeader(..), Modul
 import Purslint.Imports (getImportInfo, ImportInfo)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor)
 import PureScript.CST.Traversal (foldMapModule)
-import Purslint.Types (LintResult(..), LintWarning, SourceCode(..))
+import Purslint.Types (LintResult(..), LintWarning(..), SourceCode(..))
 import Unsafe.Coerce (unsafeCoerce)
 
 -- | Run a set of rules on source code
@@ -54,16 +54,14 @@ runOnModule :: Array Rule -> Module Void -> LintResult
 runOnModule rules mod =
   LintResult { warnings, moduleName: getModuleName mod }
   where
-  warnings = snd <$> Array.sortWith fst (moduleWarnings <> sharedWalkWarnings)
+  warnings = Array.sortWith positionOfRule (moduleWarnings <> sharedWalkWarnings)
 
   ctx :: RuleContext
   ctx = { imports: getImportInfo mod }
 
-  numberedRules = Array.mapWithIndex (/\) rules
+  moduleWarnings = rules # Array.concatMap \rule -> rule.moduleCheck ctx mod
 
-  moduleWarnings = numberedRules # Array.concatMap \(index /\ rule) -> (index /\ _) <$> rule.moduleCheck ctx mod
-
-  visitors = numberedRules # Array.mapMaybe \(index /\ rule) -> rule.visitor <#> \visitor -> index /\ visitor ctx
+  visitors = rules # Array.mapMaybe \rule -> rule.visitor <#> (_ $ ctx)
 
   sharedWalkWarnings = foldMapModule
     { onBinder: atEachVisitor _.onBinder
@@ -73,8 +71,12 @@ runOnModule rules mod =
     }
     mod
 
-  atEachVisitor :: forall node. (RuleVisitor -> node -> Array LintWarning) -> node -> Array (Int /\ LintWarning)
-  atEachVisitor onNode node = visitors # Array.concatMap \(index /\ visitor) -> (index /\ _) <$> onNode visitor node
+  atEachVisitor :: forall node. (RuleVisitor -> node -> Array LintWarning) -> node -> Array LintWarning
+  atEachVisitor onNode node = visitors # Array.concatMap \visitor -> onNode visitor node
+
+  positionOfRule (LintWarning w) = Map.lookup w.ruleId rulePositions
+
+  rulePositions = Map.fromFoldable (Array.mapWithIndex (\position rule -> rule.ruleId /\ position) rules)
 
 -- | Get the module name from a parsed module
 getModuleName :: forall e. Module e -> ModuleName

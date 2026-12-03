@@ -35,13 +35,11 @@ useGuardRule = mkVisitorRule (RuleId "UseGuard") visitor
       condExpr = ifExpr.cond
       thenExpr = unwrapParens ifExpr.true
       elseExpr = unwrapParens ifExpr.false
-      cond = printExpr condExpr
     in
       if isPureUnit imports thenExpr && hasValue imports "when" then
         -- if cond then pure unit else x -> unless cond x
         let 
-          action = printExpr elseExpr
-          replacement = "unless " <> cond <> " " <> action
+          replacement = "unless " <> printExpr condExpr <> " " <> printExpr elseExpr
         in
           [ LintWarning
               { ruleId: RuleId "UseGuard"
@@ -58,8 +56,7 @@ useGuardRule = mkVisitorRule (RuleId "UseGuard") visitor
       else if isPureUnit imports elseExpr && hasValue imports "when" then
         -- if cond then x else pure unit -> when cond x
         let 
-          action = printExpr thenExpr
-          replacement = "when " <> cond <> " " <> action
+          replacement = "when " <> printExpr condExpr <> " " <> printExpr thenExpr
         in
           [ LintWarning
               { ruleId: RuleId "UseGuard"

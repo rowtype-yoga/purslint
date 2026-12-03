@@ -45,7 +45,7 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
         Separated { head: scrutineeExpr } ->
           case NEA.head caseOf.branches of
             Tuple (Separated { head: firstBinder }) _ ->
-              case analyzeNestedPatternCase (printExpr scrutineeExpr) (NEA.toArray caseOf.branches) of
+              case analyzeNestedPatternCase scrutineeExpr (NEA.toArray caseOf.branches) of
                 Just result | result.depth >= 2 ->
                   let
                     range = rangeOf expr
@@ -88,15 +88,15 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
 
   -- Analyze nested case to find pattern guard opportunities
   analyzeNestedPatternCase
-    :: String -- scrutinee
+    :: Expr Void -- scrutinee
     -> Array (Tuple (Separated (Binder Void)) (Guarded Void))
     -> Maybe { depth :: Int, scrutinee :: String, topPattern :: String, existingGuards :: Array String, guards :: Array String, body :: String, fallback :: String }
   analyzeNestedPatternCase scrutinee branches = do
     -- Need exactly 2 branches: one match and one wildcard fallback
     case branches of
       [ branch1, branch2 ] -> do
-        let fb1 = getFallbackBody branch1
-        let fb2 = getFallbackBody branch2
+        let fb1 = getFallbackExpr branch1
+        let fb2 = getFallbackExpr branch2
         case fb1, fb2 of
           -- branch2 is the fallback (wildcard pattern)
           Nothing, Just fallback ->
@@ -108,14 +108,19 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
       _ -> Nothing
 
   -- Check if a branch is a wildcard fallback, return its body
-  getFallbackBody :: Tuple (Separated (Binder Void)) (Guarded Void) -> Maybe String
-  getFallbackBody (Tuple (Separated { head: binder, tail: [] }) guarded) =
+  getFallbackExpr :: Tuple (Separated (Binder Void)) (Guarded Void) -> Maybe (Expr Void)
+  getFallbackExpr (Tuple (Separated { head: binder, tail: [] }) guarded) =
     if isWildcard binder then
       case guarded of
-        Unconditional _ (Where { expr, bindings: Nothing }) -> Just (printExpr expr)
+        Unconditional _ (Where { expr, bindings: Nothing }) -> Just expr
         _ -> Nothing
     else Nothing
-  getFallbackBody _ = Nothing
+  getFallbackExpr _ = Nothing
+
+  isCase :: Expr Void -> Boolean
+  isCase = case _ of
+    ExprCase _ -> true
+    _ -> false
 
   isWildcard :: Binder Void -> Boolean
   isWildcard (BinderWildcard _) = true
@@ -123,31 +128,25 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
 
   -- Analyze a match branch to find nested pattern structure
   analyzeMatchBranch
-    :: String -- scrutinee
-    -> String -- fallback
+    :: Expr Void -- scrutinee
+    -> Expr Void -- fallback
     -> Tuple (Separated (Binder Void)) (Guarded Void)
     -> Maybe { depth :: Int, scrutinee :: String, topPattern :: String, existingGuards :: Array String, guards :: Array String, body :: String, fallback :: String }
   analyzeMatchBranch scrutinee fallback (Tuple (Separated { head: pattern1, tail: [] }) guarded) =
-    let
-      pat1Str = printBinder pattern1
-    in
-      case guarded of
-        -- Unconditional: Pattern -> nested case
-        Unconditional _ (Where { expr, bindings: Nothing }) ->
-          analyzeNestedExpr scrutinee fallback pat1Str [] expr
-        -- Guarded: Pattern | guard -> nested case
-        Guarded guardedExprs ->
-          case NEA.toArray guardedExprs of
-            [ GuardedExpr ge ] ->
-              case ge.where of
-                Where { expr, bindings: Nothing } ->
-                  let
-                    existingGuards = printPatternGuards ge.patterns
-                  in
-                    analyzeNestedExpr scrutinee fallback pat1Str existingGuards expr
-                _ -> Nothing
-            _ -> Nothing
-        _ -> Nothing
+    case guarded of
+      -- Unconditional: Pattern -> nested case
+      Unconditional _ (Where { expr, bindings: Nothing }) | isCase expr ->
+        analyzeNestedExpr scrutinee fallback (printBinder pattern1) [] expr
+      -- Guarded: Pattern | guard -> nested case
+      Guarded guardedExprs ->
+        case NEA.toArray guardedExprs of
+          [ GuardedExpr ge ] ->
+            case ge.where of
+              Where { expr, bindings: Nothing } | isCase expr ->
+                analyzeNestedExpr scrutinee fallback (printBinder pattern1) (printPatternGuards ge.patterns) expr
+              _ -> Nothing
+          _ -> Nothing
+      _ -> Nothing
   analyzeMatchBranch _ _ _ = Nothing
 
   -- Print pattern guards back to source
@@ -166,8 +165,8 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
 
   -- Analyze nested expression (case) to build pattern guards
   analyzeNestedExpr
-    :: String -- outer scrutinee
-    -> String -- fallback
+    :: Expr Void -- outer scrutinee
+    -> Expr Void -- fallback
     -> String -- top pattern
     -> Array String -- existing guards
     -> Expr Void -- expression to analyze
@@ -178,52 +177,53 @@ usePatternGuardsRule = mkVisitorRule (RuleId "UsePatternGuards") visitor
         Separated { head: innerScrutineeExpr } ->
           let
             innerScrutinee = printExpr innerScrutineeExpr
+            fallbackText = printExpr fallback
           in
-            case analyzeNestedPatternCase innerScrutinee (NEA.toArray innerCaseOf.branches) of
-              Just nested | nested.fallback == fallback ->
+            case analyzeNestedPatternCase innerScrutineeExpr (NEA.toArray innerCaseOf.branches) of
+              Just nested | nested.fallback == fallbackText ->
                 -- Found nested case with same fallback - extend guards
                 Just
                   { depth: nested.depth + 1
-                  , scrutinee
+                  , scrutinee: printExpr scrutinee
                   , topPattern: pat1Str
                   , existingGuards
                   , guards: Array.cons (nested.topPattern <> " <- " <> nested.scrutinee) (nested.existingGuards <> nested.guards)
                   , body: nested.body
-                  , fallback
+                  , fallback: fallbackText
                   }
               _ ->
                 -- Inner case has different fallback - check if it's a simple nested case we can still use
                 case NEA.toArray innerCaseOf.branches of
                   [ innerBranch1, innerBranch2 ] ->
                     let
-                      innerFb1 = getFallbackBody innerBranch1
-                      innerFb2 = getFallbackBody innerBranch2
+                      innerFb1 = printExpr <$> getFallbackExpr innerBranch1
+                      innerFb2 = printExpr <$> getFallbackExpr innerBranch2
                     in
                       case innerFb1, innerFb2 of
-                        Nothing, Just innerFallback | innerFallback == fallback ->
+                        Nothing, Just innerFallback | innerFallback == fallbackText ->
                           case getMatchPatternAndBody innerBranch1 of
                             Just { pattern: innerPat, body: innerBody, innerExistingGuards } ->
                               Just
                                 { depth: 2
-                                , scrutinee
+                                , scrutinee: printExpr scrutinee
                                 , topPattern: pat1Str
                                 , existingGuards
                                 , guards: Array.cons (innerPat <> " <- " <> innerScrutinee) innerExistingGuards
                                 , body: innerBody
-                                , fallback
+                                , fallback: fallbackText
                                 }
                             Nothing -> Nothing
-                        Just innerFallback, Nothing | innerFallback == fallback ->
+                        Just innerFallback, Nothing | innerFallback == fallbackText ->
                           case getMatchPatternAndBody innerBranch2 of
                             Just { pattern: innerPat, body: innerBody, innerExistingGuards } ->
                               Just
                                 { depth: 2
-                                , scrutinee
+                                , scrutinee: printExpr scrutinee
                                 , topPattern: pat1Str
                                 , existingGuards
                                 , guards: Array.cons (innerPat <> " <- " <> innerScrutinee) innerExistingGuards
                                 , body: innerBody
-                                , fallback
+                                , fallback: fallbackText
                                 }
                             Nothing -> Nothing
                         _, _ -> Nothing
