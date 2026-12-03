@@ -3,6 +3,7 @@ module Purslint.Runner where
 import Prelude
 
 import Data.Array as Array
+import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..))
 import Data.Map as Map
 import Data.Tuple.Nested ((/\))
@@ -16,13 +17,16 @@ import PureScript.CST.Traversal (foldMapModule)
 import Purslint.Types (LintResult(..), LintWarning(..), SourceCode(..))
 import Unsafe.Coerce (unsafeCoerce)
 
--- | Run a set of rules on source code
+-- | Run a set of rules on source code. Code with syntax errors is not linted: rules only
+-- | ever see a module that parsed completely.
 runRules :: Array Rule -> SourceCode -> Either String LintResult
 runRules rules (SourceCode source) =
   case parseModule source of
     ParseSucceeded m -> Right $ runOnModule rules (toVoidModule m)
-    ParseSucceededWithErrors m _ -> Right $ runOnModule rules (toVoidModule m)
-    ParseFailed errRec -> Left $ "Parse error at " <> show (errRec.position.line + 1) <> ":" <> show (errRec.position.column + 1) <> ": " <> printParseError errRec.error
+    ParseSucceededWithErrors _ errors -> Left $ describeParseError (NEA.head errors)
+    ParseFailed error -> Left $ describeParseError error
+  where
+  describeParseError { position, error } = "Parse error at " <> show (position.line + 1) <> ":" <> show (position.column + 1) <> ": " <> printParseError error
 
 -- | Get import info from source code (for debugging)
 getImportsFromSource :: SourceCode -> Either String ImportInfo
