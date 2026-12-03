@@ -54,13 +54,11 @@ import Purslint.Rules.UseAll (useAllRule)
 import Purslint.Rules.UseAnd (useAndRule)
 import Purslint.Rules.UseAny (useAnyRule)
 import Purslint.Rules.UseApplicative (useApplicativeRule)
-import Purslint.Rules.UseApplyFlipped (useApplyFlippedRule)
 import Purslint.Rules.UseBimap (useBimapRule)
 import Purslint.Rules.UseBindFlip (useBindFlipRule)
 import Purslint.Rules.UseBreak (useBreakRule)
 import Purslint.Rules.UseComparing (useComparingRule)
 import Purslint.Rules.UseConst (useConstRule)
-import Purslint.Rules.UseDollar (useDollarRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
 import Purslint.Rules.UseElemIndex (useElemIndexRule)
 import Purslint.Rules.UseFindMap (useFindMapRule)
@@ -118,7 +116,7 @@ type CliOptions =
   , paths :: Array String
   }
 
--- | All available rules (83 total)
+-- | All available rules
 -- | Available plugins
 availablePlugins :: Array Plugin
 availablePlugins = [ ReactPlugin.plugin, YogaPostgresPlugin.plugin ]
@@ -163,13 +161,11 @@ allRules =
   , useAndRule
   , useAnyRule
   , useApplicativeRule
-  , useApplyFlippedRule
   , useBimapRule
   , useBindFlipRule
   , useBreakRule
   , useComparingRule
   , useConstRule
-  , useDollarRule
   , useEitherMapRule
   , useElemIndexRule
   , useFindMapRule
@@ -335,7 +331,7 @@ showUsage :: Effect Unit
 showUsage = for_ usage log
   where
   usage =
-    [ "purslint - a linter for PureScript (83 rules)"
+    [ "purslint - a linter for PureScript (" <> show (Array.length allRules) <> " rules)"
     , ""
     , "Usage: purslint [OPTIONS] [FILES/DIRECTORIES...]"
     , ""

@@ -32,7 +32,6 @@ import Purslint.Rules.UseAll (useAllRule)
 import Purslint.Rules.BooleanSimplify (booleanSimplifyRule)
 import Purslint.Rules.CollapseLambdas (collapseLambdasRule)
 import Purslint.Rules.UseConst (useConstRule)
-import Purslint.Rules.UseDollar (useDollarRule)
 import Purslint.Rules.UseNull (useNullRule)
 import Purslint.Rules.UseFromMaybe (useFromMaybeRule)
 import Purslint.Rules.UseIsJust (useIsJustRule)
@@ -72,7 +71,6 @@ import Purslint.Rules.UseOr (useOrRule)
 import Purslint.Rules.UseAnd (useAndRule)
 import Purslint.Rules.UseFoldMap (useFoldMapRule)
 import Purslint.Rules.UseFoldMapId (useFoldMapIdRule)
-import Purslint.Rules.UseApplyFlipped (useApplyFlippedRule)
 import Purslint.Rules.WhenNot (whenNotRule)
 import Purslint.Rules.UnlessNot (unlessNotRule)
 import Purslint.Rules.UseZip (useZipRule)
@@ -232,7 +230,6 @@ main = do
       <> useOrTests
       <> useAndTests
       <> useFoldMapTests
-      <> useApplyFlippedTests
       <> useFoldMapIdTests
       <> whenNotTests
       <> unlessNotTests
@@ -244,7 +241,6 @@ main = do
       <> useElemIndexTests
       <> useBreakTests
       <> useSpanTests
-      <> useDollarTests
       <> useUnwrapTests
       <> redundantNegateTests
       <> redundantIdTests
@@ -1522,23 +1518,6 @@ useFoldMapTests =
   ]
 
 -- ============================================================================
--- UseApplyFlipped Tests
--- ============================================================================
-
-useApplyFlippedTests :: Array TestResult
-useApplyFlippedTests =
-  [ assertWarningCount "UseApplyFlipped: f lambda arg" [ useApplyFlippedRule ]
-      (withPrelude "x = foldMap (\\y -> y <> \"!\") xs")
-      1
-  , assertRuleId "UseApplyFlipped: correct rule id" [ useApplyFlippedRule ]
-      (withPrelude "x = foldMap (\\y -> y <> \"!\") xs")
-      "UseApplyFlipped"
-  , assertSuggestion "UseApplyFlipped: suggests # form" [ useApplyFlippedRule ]
-      (withPrelude "x = foldMap (\\y -> y <> \"!\") xs")
-      "xs # foldMap \\y -> y <> \"!\""
-  ]
-
--- ============================================================================
 -- UseFoldMapId Tests
 -- ============================================================================
 
@@ -1761,32 +1740,6 @@ useSpanTests =
       "span p xs"
   , assertWarningCount "UseSpan: no fire without import" [ useSpanRule ]
       (withoutImports "x = break (not p) xs")
-      0
-  ]
-
--- ============================================================================
--- UseDollar Tests
--- ============================================================================
-
-useDollarTests :: Array TestResult
-useDollarTests =
-  [ assertWarningCount "UseDollar: map f (filter g xs)" [ useDollarRule ]
-      (withPrelude "x = map f (filter g xs)")
-      1
-  , assertRuleId "UseDollar: correct rule id" [ useDollarRule ]
-      (withPrelude "x = map f (filter g xs)")
-      "UseDollar"
-  , assertSuggestion "UseDollar: suggests $" [ useDollarRule ]
-      (withPrelude "x = map f (filter g xs)")
-      "map f $ filter g xs"
-  , assertWarningCount "UseDollar: no fire on atomic arg" [ useDollarRule ]
-      (withPrelude "x = f (1)")
-      0
-  , assertWarningCount "UseDollar: no fire when VTA in args" [ useDollarRule ]
-      (withPrelude "x = show @Int (add 1 2)")
-      0
-  , assertWarningCount "UseDollar: no fire on VTA-only call" [ useDollarRule ]
-      (withPrelude "x = f @String @Int (complex expr)")
       0
   ]
 

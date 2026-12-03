@@ -62,7 +62,6 @@ import Purslint.Rules.UseMapMaybe (useMapMaybeRule)
 import Purslint.Rules.UseGuardMaybe (useGuardMaybeRule)
 import Purslint.Rules.UseMaybeMap (useMaybeMapRule)
 import Purslint.Rules.UseApplicative (useApplicativeRule)
-import Purslint.Rules.UseApplyFlipped (useApplyFlippedRule)
 import Purslint.Rules.UseBindFlip (useBindFlipRule)
 import Purslint.Rules.UseFor (useForRule)
 import Purslint.Rules.RedundantGuard (redundantGuardRule)
@@ -75,7 +74,6 @@ import Purslint.Rules.UseBreak (useBreakRule)
 import Purslint.Rules.UseSpan (useSpanRule)
 import Purslint.Rules.UseMinimumSort (useMinimumSortRule)
 import Purslint.Rules.UseBimap (useBimapRule)
-import Purslint.Rules.UseDollar (useDollarRule)
 import Purslint.Rules.UseEitherMap (useEitherMapRule)
 import Purslint.Rules.AlternativeLaw (alternativeLawRule)
 import Purslint.Rules.EvaluateBool (evaluateBoolRule)
@@ -167,7 +165,6 @@ allRules =
   , useGuardMaybeRule
   , useMaybeMapRule
   , useApplicativeRule
-  , useApplyFlippedRule
   , useBindFlipRule
   , useForRule
   , redundantGuardRule
@@ -208,7 +205,6 @@ allRules =
   , useCaseOfRule
   , flattenCaseRule
   , redundantParensRule
-  , useDollarRule
   , useTupleNestedRule
   ]
 
