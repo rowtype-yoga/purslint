@@ -1968,9 +1968,15 @@ useCaseOfTests =
   , assertWarningCount "UseCaseOf: clause with where binding" [ useCaseOfRule ]
       (withPrelude "foo x = go x\n  where\n  isJoin True = x\n    where x = 1\n  isJoin False = 0")
       1
+  , assertWarningCount "UseCaseOf: still warns when a comment sits between clauses" [ useCaseOfRule ]
+      (withPrelude "isZero 0 = true\n-- anything else\nisZero _ = false")
+      1
+  , assertFix "UseCaseOf: but leaves the code alone rather than drop that comment" [ useCaseOfRule ]
+      (withPrelude "isZero 0 = true\n-- anything else\nisZero _ = false")
+      (withPrelude "isZero 0 = true\n-- anything else\nisZero _ = false")
   , assertSuggestion "UseCaseOf: clause with where binding suggestion" [ useCaseOfRule ]
       (withPrelude "foo x = go x\n  where\n  isJoin True = x\n    where x = 1\n  isJoin False = 0")
-      "isJoin = case _ of\n    True ->\n        x\n        where\n        x = 1\n    False -> 0"
+      "isJoin = case _ of\n    True -> x\n      where\n        x = 1\n    False -> 0"
 
   -- Regression test: nested case expression should preserve multiline formatting
   , assertWarningCount "UseCaseOf: nested case expression" [ useCaseOfRule ]

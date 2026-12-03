@@ -4,21 +4,20 @@ import Prelude
 
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
-import Data.Foldable (foldMap)
-import Data.Maybe (Maybe(..))
+import Data.Foldable (foldMap, sum)
+import Data.Maybe (Maybe(..), maybe)
 import Data.Monoid (power)
 import Data.String as String
 import Data.Tuple (Tuple(..))
 import Data.Tuple.Nested ((/\))
-import Data.Void (Void, absurd)
-import Purslint.Print (printBinder, printExpr)
+import Purslint.Layout (commentCount, isComment, printNodeAt)
+import Purslint.Print (printBinder)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkModuleAndVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
-import PureScript.CST.Print (printToken)
-import PureScript.CST.Range (rangeOf, tokensOf)
+import PureScript.CST.Range (class RangeOf, class TokensOf, rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Comment(..), Declaration(..), Expr, Guarded(..), GuardedExpr(..), Ident(..), LetBinding(..), LineFeed(..), Module(..), ModuleBody(..), Name(..), SourceToken, ValueBindingFields, Where(..))
+import PureScript.CST.Types (Declaration(..), Guarded(..), GuardedExpr(..), Ident(..), LetBinding(..), Module(..), ModuleBody(..), Name(..), ValueBindingFields, Where(..))
 
 -- | Rule: Functions with multiple clauses where the name repeats can use case _ of
 -- |
@@ -136,6 +135,10 @@ useCaseOfRule = mkModuleAndVisitorRule (RuleId "UseCaseOf") topLevelClauses visi
                   caseHeader = name <> " = case " <> wildcards <> " of"
                   caseArms = clauses # Array.mapMaybe (formatClause (baseCol + 2))
                   replacement = caseHeader <> "\n" <> (caseArms # map ((indent <> "  ") <> _) # String.joinWith "\n")
+                  -- Comments between or inside the clauses' heads would be lost
+                  keepsEveryComment = Array.length caseArms == Array.length clauses
+                    && sum (map clauseComments clauses) == sum (map keptComments clauses)
+                    && sum (map (commentsBefore <<< LetBindingName) (Array.drop 1 clauses)) == 0
                   -- Range spans from first clause to last
                   firstRange = rangeOf (LetBindingName first)
                   lastRange = case Array.last clauses of
@@ -148,11 +151,13 @@ useCaseOfRule = mkModuleAndVisitorRule (RuleId "UseCaseOf") topLevelClauses visi
                       , message: WarningMessage $ "Function '" <> name <> "' has " <> show (Array.length clauses) <> " clauses - consider using case _ of"
                       , range: fullRange
                       , severity: Refactor
-                      , suggestion: Just $ Suggestion
-                          { replacement: ReplacementText replacement
-                          , description: SuggestionDescription "Convert to case _ of"
+                      , suggestion:
+                          if keepsEveryComment then Just $ Suggestion
+                            { replacement: ReplacementText replacement
+                            , description: SuggestionDescription "Convert to case _ of"
                             , requiredImports: []
-                          }
+                            }
+                          else Nothing
                       }
                   ]
         )
@@ -164,71 +169,42 @@ useCaseOfRule = mkModuleAndVisitorRule (RuleId "UseCaseOf") topLevelClauses visi
     Unconditional _ (Where { bindings: Just _ }) -> Array.length vb.binders > 0
     _ -> false
 
+  -- | A clause as a case arm at the given column: its binders, then its body, then its
+  -- | `where` bindings, each printed so that layout still holds.
   formatClause :: Int -> ValueBindingFields Void -> Maybe String
-  formatClause baseCol vb = case vb.guarded of
-    Unconditional _ (Where { expr, bindings: Nothing }) ->
-      let
-        binders = vb.binders # map printBinder # String.joinWith ", "
-        exprRange = rangeOf expr
-        isMultiline = exprRange.start.line /= exprRange.end.line
-      in
-        if isMultiline
-          then 
-            let
-              -- Target indentation for the expression body
-              targetCol = baseCol + 2
-              body = printExprTokens targetCol expr
-            in
-              Just $ binders <> " ->\n" <> power " " targetCol <> body
-          else Just $ binders <> " -> " <> printExpr expr
-    Unconditional _ (Where { expr, bindings: Just (_ /\ letBindings) }) ->
-      let
-        binders = vb.binders # map printBinder # String.joinWith ", "
-        body = printExpr expr
-        indent = power " " baseCol
-        -- Format the where bindings with proper indentation
-        whereBindings = NEA.toArray letBindings # map (printBindingTokens (baseCol + 4))
-        whereText = String.joinWith ("\n" <> indent <> "    ") whereBindings
-      in
-        Just $ binders <> " ->\n" <> indent <> "    " <> body <> "\n" <> indent <> "    where\n" <> indent <> "    " <> whereText
+  formatClause armCol vb = case vb.guarded of
+    Unconditional _ (Where { expr, bindings })
+      | Array.all singleLine vb.binders ->
+          Just $ String.joinWith ", " (map printBinder vb.binders) <> " ->" <> body expr <> whereBindings bindings
     _ -> Nothing
+    where
+    body expr
+      | singleLine expr = " " <> printNodeAt 0 expr
+      | otherwise = "\n" <> power " " (armCol + 2) <> printNodeAt (armCol + 2) expr
+    whereBindings = case _ of
+      Nothing -> ""
+      Just (_ /\ letBindings) ->
+        "\n" <> power " " (armCol + 2) <> "where"
+          <> foldMap (\binding -> "\n" <> power " " (armCol + 4) <> printNodeAt (armCol + 4) binding) (NEA.toArray letBindings)
 
-  printExprTokens :: Int -> Expr Void -> String
-  printExprTokens targetCol expr =
-    let
-      exprCol = (rangeOf expr).start.column
-      shiftAmount = targetCol - exprCol
-    in
-      String.trim $ foldMap (printSourceToken shiftAmount) (TokenList.toArray (tokensOf expr))
+  singleLine :: forall node. RangeOf node => node -> Boolean
+  singleLine node = (rangeOf node).start.line == (rangeOf node).end.line
 
-  printBindingTokens :: Int -> LetBinding Void -> String
-  printBindingTokens targetCol b =
-    let
-      bindingCol = (rangeOf b).start.column
-      shiftAmount = targetCol - bindingCol
-    in
-      String.trim $ foldMap (printSourceToken shiftAmount) (TokenList.toArray (tokensOf b))
+  -- | Comments a clause carries, other than those before its name.
+  clauseComments :: ValueBindingFields Void -> Int
+  clauseComments vb = commentCount (LetBindingName vb)
 
-  printSourceToken :: Int -> SourceToken -> String
-  printSourceToken shiftAmount tok =
-    foldMap (printLeadingComment shiftAmount) tok.leadingComments
-      <> printToken tok.value
-      <> foldMap printTrailingComment tok.trailingComments
+  -- | Comments the case arm keeps: those in the body and the `where` bindings.
+  keptComments :: ValueBindingFields Void -> Int
+  keptComments vb = case vb.guarded of
+    Unconditional _ (Where { expr, bindings }) ->
+      withLeading expr + maybe 0 (\(_ /\ letBindings) -> sum (map withLeading (NEA.toArray letBindings))) bindings
+    _ -> 0
+    where
+    withLeading :: forall node. TokensOf node => node -> Int
+    withLeading node = commentCount node + commentsBefore node
 
-  printLeadingComment :: Int -> Comment LineFeed -> String
-  printLeadingComment shiftAmount = case _ of
-    Comment str -> str
-    Space n -> power " " (max 0 (n + shiftAmount))
-    Line lf n -> foldMap printLineFeed (Array.replicate n lf)
-
-  printLineFeed :: LineFeed -> String
-  printLineFeed = case _ of
-    LF -> "\n"
-    CRLF -> "\r\n"
-
-  printTrailingComment :: Comment Void -> String
-  printTrailingComment = case _ of
-    Comment str -> str
-    Space n -> power " " n
-    Line v _ -> absurd v
-
+  commentsBefore :: forall node. TokensOf node => node -> Int
+  commentsBefore node = case Array.head (TokenList.toArray (tokensOf node)) of
+    Just first -> Array.length (Array.filter isComment first.leadingComments)
+    Nothing -> 0
