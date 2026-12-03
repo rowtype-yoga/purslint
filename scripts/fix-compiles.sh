@@ -4,6 +4,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+spago="$root/node_modules/.bin/spago"
 work="$(mktemp -d)"
 trap '[ -n "${KEEP:-}" ] || rm -rf "$work"' EXIT
 [ -n "${KEEP:-}" ] && echo "Keeping $work"
@@ -23,7 +24,7 @@ bun "$root/dist/purslint.js" --fix lib bin test fix-safety >/dev/null
 
 for package in purslint-cli purslint-lsp purslint-tests purslint-fix-safety; do
   echo "Building $package with every fix applied"
-  spago build -p "$package" --output "output-$package" >/dev/null 2>"build-$package.log" || {
+  "$spago" build -p "$package" --output "output-$package" >/dev/null 2>"build-$package.log" || {
     grep -A12 "ERROR" "build-$package.log"
     exit 1
   }

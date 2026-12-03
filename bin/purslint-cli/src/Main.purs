@@ -2,7 +2,6 @@ module Main where
 
 import Prelude
 
-import Data.Array as Array
 import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Aff (launchAff_)
@@ -13,7 +12,7 @@ import Purslint.App as App
 
 main :: Effect Unit
 main = launchAff_ $ App.run
-  { arguments: Array.drop 2 <$> Process.argv
+  { arguments: Process.userArguments
   , exit: Process.exit
   , fileExists: FS.exists
   , readTextFile: FS.readTextFile

@@ -3,8 +3,9 @@ module Node.CLI where
 import Prelude
 import Effect (Effect)
 
--- | Get command line arguments
-foreign import argv :: Effect (Array String)
+-- | The arguments the user passed to purslint. Under `node -e` or `bun -e` there is no
+-- | script path in `process.argv`, so they start one place earlier than usual.
+foreign import userArguments :: Effect (Array String)
 
 -- | Get current working directory
 foreign import cwd :: Effect String
