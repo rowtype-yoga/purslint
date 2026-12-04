@@ -1,11 +1,11 @@
 -- | A progress line for runs long enough to wonder about, from 200 ms on, at 60 frames a
--- | second, filling up and staying with a tick at the end:
+-- | second; at the end it fills up, and the full bar with a tick closes the output:
 -- |
 -- |   ⠹ ████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░   43/105 files    212 found
 -- |
 -- | The bar shades from neon yellow-green to a bluish neon green, plain under NO_COLOR. Only in a
 -- | terminal: output going to a file or a pipe stays clean. A quick run never waits for it.
-module Main.Progress (Progress, start, stop, inTerminal) where
+module Main.Progress (Progress, start, stop, conclude, inTerminal) where
 
 import Prelude
 
@@ -22,8 +22,10 @@ import Data.Newtype (un)
 import Data.Number (cos, pi, pow, sin)
 import Data.Time.Duration (Milliseconds(..))
 import Effect.Now (now)
+import Effect (Effect)
 import Effect.Class (liftEffect)
 import Go.IO (IO, forkIO, threadDelay)
+import Go.IO.Internal as IO
 import Go.IO.IORef (IORef, atomicWriteIORef, newIORef, readIORef)
 import Go.IO.MVar (MVar, newEmptyMVar, newMVar, putMVar, takeMVar)
 import Go.OS (Arg(..), EnvName(..))
@@ -39,7 +41,14 @@ derive instance Eq Phase
 
 -- | `drawing` is held while a frame is drawn or the phase changes, so the two never cross;
 -- | `completed` says the bar has drawn its last, full frame.
-type Progress = { phase :: IORef Phase, drawn :: IORef Boolean, drawing :: MVar Unit, completed :: MVar Unit }
+-- | `summary` draws the full bar with a tick, once the bar has shown.
+type Progress =
+  { phase :: IORef Phase
+  , drawn :: IORef Boolean
+  , drawing :: MVar Unit
+  , completed :: MVar Unit
+  , summary :: IORef (Maybe (String -> String))
+  }
 
 -- | Starts watching how many of the files are checked and how many findings they had.
 start :: Int -> IORef { files :: Int, warnings :: Int } -> IO Progress
@@ -48,13 +57,15 @@ start total checked = do
   drawn <- newIORef false
   drawing <- newMVar unit
   completed <- newEmptyMVar
+  summary <- newIORef Nothing
   shown <- inTerminal
   colour <- not <<< isJust <$> OS.lookupEnv (EnvName "NO_COLOR") # liftEffect
-  let progress = { phase, drawn, drawing, completed }
+  let progress = { phase, drawn, drawing, completed, summary }
   when shown do
     void $ forkIO do
       threadDelay (Milliseconds 200.0)
       columns <- terminalColumns
+      atomicWriteIORef summary (Just (line colour columns true { frame: 0, position: 1.0, velocity: 0.0, at: 0.0 } total total))
       startedAt <- millisecondsNow
       animate (line colour columns) progress { frame: 0, position: 0.0, velocity: 0.0, at: startedAt } Nothing
   pure progress
@@ -71,7 +82,7 @@ start total checked = do
       Finished -> putMVar progress.drawing unit
       Running -> do
         let next = spring 18.0 (share so.files) at state
-        frame (draw false next so total)
+        frame (draw false next so.files total (found so.warnings))
         putMVar progress.drawing unit
         pace at
         animate draw progress next Nothing
@@ -79,11 +90,11 @@ start total checked = do
         let since = fromMaybe at finishingSince
         let next = spring 30.0 1.0 at state
         if next.position >= 0.995 || at - since > 300.0 then do
-          frame (draw true next { position = 1.0 } so total <> "\n")
+          write (beginFrame <> "\r\x1b[K" <> endFrame)
           putMVar progress.drawing unit
           putMVar progress.completed unit
         else do
-          frame (draw false next so total)
+          frame (draw false next so.files total (found so.warnings))
           putMVar progress.drawing unit
           pace at
           animate draw progress next (Just since)
@@ -100,8 +111,8 @@ start total checked = do
       drawnAt <- millisecondsNow
       threadDelay (Milliseconds (max 1.0 (frameMillis - (drawnAt - at))))
 
--- | Ends the progress line. A bar that showed fills up, stays, and the output continues on
--- | the next line; one that never showed never will.
+-- | Ends the progress line: a bar that showed springs to full and makes room for the
+-- | output; one that never showed never will.
 stop :: Progress -> IO Unit
 stop { phase, drawn, drawing, completed } = do
   takeMVar drawing
@@ -109,6 +120,21 @@ stop { phase, drawn, drawing, completed } = do
   atomicWriteIORef phase (if wasDrawn then Finishing else Finished)
   putMVar drawing unit
   when wasDrawn (takeMVar completed)
+
+-- | Draws the full bar with a tick and the label, below the output, where the run ends.
+-- | Whether it did: it does only when the bar showed during the run.
+-- | An `Effect`, as the CLI calls it from the event loop, where `IO`'s `liftEffect` would wait
+-- | for a turn it already has.
+conclude :: Progress -> String -> Effect Boolean
+conclude { drawn, summary } label = do
+  wasDrawn <- un IO.IO (readIORef drawn)
+  final <- un IO.IO (readIORef summary)
+  case final of
+    Just draw | wasDrawn -> writeStderr (draw label <> "\n") $> true
+    _ -> pure false
+
+found :: Int -> String
+found warnings = padLeft 5 (show warnings) <> " found"
 
 millisecondsNow :: IO Number
 millisecondsNow = (\instant -> un Milliseconds (unInstant instant)) <$> now # liftEffect
@@ -133,12 +159,11 @@ spring frequency target at animation = (go (min 0.25 ((at - animation.at) / 1000
         go (remaining - dt) state { position = state.position + velocity * dt, velocity = velocity }
 
 -- | The spinner, then the bar across what the counts leave of the terminal's width.
-line :: Boolean -> Int -> Boolean -> Animation -> { files :: Int, warnings :: Int } -> Int -> String
-line colour columns done { frame, position } so total =
+line :: Boolean -> Int -> Boolean -> Animation -> Int -> Int -> String -> String
+line colour columns done { frame, position } files total label =
   spinner <> " " <> bar <> counts
   where
-  counts = "  " <> padLeft (CodeUnits.length (show total)) (show so.files) <> "/" <> show total <> " files  "
-    <> padLeft 5 (show so.warnings) <> " found"
+  counts = "  " <> padLeft (CodeUnits.length (show total)) (show files) <> "/" <> show total <> " files  " <> label
   -- One column spare: writing into the last one makes some terminals wrap.
   width = max 10 (columns - 3 - CodeUnits.length counts)
 

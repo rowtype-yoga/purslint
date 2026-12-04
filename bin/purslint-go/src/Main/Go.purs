@@ -4,11 +4,14 @@ import Prelude
 
 import Data.Array as Array
 import Data.Either (Either, either)
+import Data.Maybe (Maybe(..))
 import Data.Tuple.Nested ((/\))
 import Data.Newtype (un)
 import Effect (Effect)
 import Effect.Aff (Aff, launchAff_)
 import Effect.Exception (throw)
+import Effect.Ref (Ref)
+import Effect.Ref as Ref
 import Go.FilePath (FilePath(..))
 import Go.IO (getNumCapabilities, toAff)
 import Go.IO.Async (pooledMapConcurrentlyN)
@@ -20,7 +23,14 @@ import Go.OS as OS
 import Purslint.App as App
 
 main :: Effect Unit
-main = launchAff_ $ App.run
+main = do
+  latest <- Ref.new Nothing
+  launchAff_ (App.run (platform latest))
+
+-- | The Go side of purslint. `latest` keeps the progress of the last run of checks, so the
+-- | output can close with its full bar.
+platform :: Ref (Maybe Progress.Progress) -> App.Platform
+platform latest =
   { arguments
   , exit: OS.exit <<< ExitCode
   , fileExists: OS.exists <<< FilePath
@@ -29,6 +39,7 @@ main = launchAff_ $ App.run
   , listDirectory
   , isDirectory
   , concurrently
+  , conclude
   }
   where
   arguments = map (un Arg) <$> OS.args
@@ -48,6 +59,7 @@ main = launchAff_ $ App.run
   concurrently check files = toAff do
     checked <- newIORef { files: 0, warnings: 0 }
     progress <- Progress.start (Array.length files) checked
+    IO.IO (Ref.write (Just progress) latest)
     -- With a progress line, one core stays free to draw it smoothly.
     cores <- getNumCapabilities
     showing <- Progress.inTerminal
@@ -59,6 +71,10 @@ main = launchAff_ $ App.run
   counted checked report = do
     atomicModifyIORef checked (\so -> { files: so.files + 1, warnings: so.warnings + report.warnings } /\ unit)
     pure report
+
+  conclude label = Ref.read latest >>= case _ of
+    Just progress -> Progress.conclude progress label
+    Nothing -> pure false
 
   isDirectory path = either (const false) OS.isDir <$> OS.stat (FilePath path)
 

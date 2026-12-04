@@ -283,6 +283,9 @@ type Platform =
   , listDirectory :: String -> Effect (Array String)
   , isDirectory :: String -> Effect Boolean
   , concurrently :: (String -> Effect FileReport) -> Array String -> Aff (Array FileReport)
+  -- | Closes the output with this summary in the platform's own way, such as a full progress
+  -- | bar, and says whether it did; otherwise purslint prints a plain line.
+  , conclude :: String -> Effect Boolean
   }
 
 run :: Platform -> Aff Unit
@@ -296,18 +299,22 @@ run platform = do
     else if cli.fix then do
       reports <- checkFiles fixFile cli.paths
       let fixed = Array.length (Array.filter _.changed reports)
-      log (if fixed == 0 then "Nothing to fix in " <> files (Array.length reports) else "Fixed " <> show fixed <> " of " <> files (Array.length reports)) # liftEffect
+      concluded <- platform.conclude (show fixed <> " fixed") # liftEffect
+      unless concluded do
+        log (if fixed == 0 then "Nothing to fix in " <> files (Array.length reports) else "Fixed " <> show fixed <> " of " <> files (Array.length reports)) # liftEffect
     else do
       reports <- checkFiles lintFile cli.paths
       let totalWarnings = sum (_.warnings <$> reports)
-      if totalWarnings > 0 then failWithTotal totalWarnings # liftEffect
-      else log ("No problems in " <> files (Array.length reports)) # liftEffect
+      concluded <- platform.conclude (show totalWarnings <> " found") # liftEffect
+      if totalWarnings > 0 then failWithTotal concluded totalWarnings # liftEffect
+      else unless concluded (log ("No problems in " <> files (Array.length reports)) # liftEffect)
   where
   files count = show count <> if count == 1 then " file" else " files"
 
-  failWithTotal totalWarnings = do
-    log ""
-    log ("Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s")
+  failWithTotal concluded totalWarnings = do
+    unless concluded do
+      log ""
+      log ("Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s")
     platform.exit 1
 
   checkFiles check paths = do

@@ -292,6 +292,7 @@
             "numbers",
             "prelude",
             "purslint-app",
+            "refs",
             "strings",
             "tuples"
           ],
