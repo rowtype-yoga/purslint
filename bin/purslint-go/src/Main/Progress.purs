@@ -1,5 +1,5 @@
 -- | A progress line for runs long enough to wonder about, from 200 ms on, at 60 frames a
--- | second, wiped at the end:
+-- | second, filling up and staying with a tick at the end:
 -- |
 -- |   ⠹ ████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░   43/105 files    212 found
 -- |
@@ -11,7 +11,7 @@ import Prelude
 
 import Data.Array as Array
 import Data.Int as Int
-import Data.Maybe (Maybe(..), isJust)
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Either (Either(..))
 import Data.Foldable (foldl)
 import Data.String (Pattern(..), joinWith)
@@ -25,60 +25,90 @@ import Effect.Now (now)
 import Effect.Class (liftEffect)
 import Go.IO (IO, forkIO, threadDelay)
 import Go.IO.IORef (IORef, atomicWriteIORef, newIORef, readIORef)
-import Go.IO.MVar (MVar, newMVar, putMVar, takeMVar)
+import Go.IO.MVar (MVar, newEmptyMVar, newMVar, putMVar, takeMVar)
 import Go.OS (Arg(..), EnvName(..))
 import Go.OS.Exec (Program(..), command, run)
 import Go.OS as OS
 import Go.OS.Stdio (stdoutIsTerminal, writeStderr)
 
--- | `drawing` is held while a line is drawn or wiped, so the two never interleave.
-type Progress = { finished :: IORef Boolean, drawn :: IORef Boolean, drawing :: MVar Unit }
+-- | Whether the work is still going, done with the bar still to fill up, or done before
+-- | the bar ever showed.
+data Phase = Running | Finishing | Finished
+
+derive instance Eq Phase
+
+-- | `drawing` is held while a frame is drawn or the phase changes, so the two never cross;
+-- | `completed` says the bar has drawn its last, full frame.
+type Progress = { phase :: IORef Phase, drawn :: IORef Boolean, drawing :: MVar Unit, completed :: MVar Unit }
 
 -- | Starts watching how many of the files are checked and how many findings they had.
 start :: Int -> IORef { files :: Int, warnings :: Int } -> IO Progress
 start total checked = do
-  finished <- newIORef false
+  phase <- newIORef Running
   drawn <- newIORef false
   drawing <- newMVar unit
+  completed <- newEmptyMVar
   shown <- inTerminal
   colour <- not <<< isJust <$> OS.lookupEnv (EnvName "NO_COLOR") # liftEffect
+  let progress = { phase, drawn, drawing, completed }
   when shown do
     void $ forkIO do
       threadDelay (Milliseconds 200.0)
       columns <- terminalColumns
       startedAt <- millisecondsNow
-      drawUntilFinished (line colour columns) { finished, drawn, drawing } { frame: 0, position: 0.0, velocity: 0.0, at: startedAt }
-  pure { finished, drawn, drawing }
+      animate (line colour columns) progress { frame: 0, position: 0.0, velocity: 0.0, at: startedAt } Nothing
+  pure progress
   where
   -- 60 frames a second; the bar's position follows the real share on a critically damped
-  -- spring, as Bubbles does with harmonica, so it glides instead of jumping.
-  drawUntilFinished draw progress state = do
+  -- spring, as Bubbles does with harmonica, so it glides instead of jumping. Once the work
+  -- is done it springs to full, faster, and stays there with a tick.
+  animate draw progress state finishingSince = do
     takeMVar progress.drawing
-    done <- readIORef progress.finished
+    current <- readIORef progress.phase
     so <- readIORef checked
     at <- millisecondsNow
-    let target = if total == 0 then 1.0 else Int.toNumber so.files / Int.toNumber total
-    let next = spring target at state
-    unless done do
-      -- In one write, inside the terminal's synchronized output, drawn over the old line and
-      -- only then cleared to its end: the line is never seen half drawn or empty.
-      write (beginFrame <> "\r" <> draw next so total <> "\x1b[K" <> endFrame)
+    case current of
+      Finished -> putMVar progress.drawing unit
+      Running -> do
+        let next = spring 18.0 (share so.files) at state
+        frame (draw false next so total)
+        putMVar progress.drawing unit
+        pace at
+        animate draw progress next Nothing
+      Finishing -> do
+        let since = fromMaybe at finishingSince
+        let next = spring 30.0 1.0 at state
+        if next.position >= 0.995 || at - since > 300.0 then do
+          frame (draw true next { position = 1.0 } so total <> "\n")
+          putMVar progress.drawing unit
+          putMVar progress.completed unit
+        else do
+          frame (draw false next so total)
+          putMVar progress.drawing unit
+          pace at
+          animate draw progress next (Just since)
+    where
+    share files = if total == 0 then 1.0 else Int.toNumber files / Int.toNumber total
+
+    -- In one write, inside the terminal's synchronized output, drawn over the old line and
+    -- only then cleared to its end: the line is never seen half drawn or empty.
+    frame text = do
+      write (beginFrame <> "\r" <> text <> "\x1b[K" <> endFrame)
       atomicWriteIORef progress.drawn true
-    putMVar progress.drawing unit
-    unless done do
+
+    pace at = do
       drawnAt <- millisecondsNow
       threadDelay (Milliseconds (max 1.0 (frameMillis - (drawnAt - at))))
-      drawUntilFinished draw progress next
 
--- | Stops the progress line and wipes it if it was drawn, so what comes next starts on a
--- | clean line.
+-- | Ends the progress line. A bar that showed fills up, stays, and the output continues on
+-- | the next line; one that never showed never will.
 stop :: Progress -> IO Unit
-stop { finished, drawn, drawing } = do
-  atomicWriteIORef finished true
+stop { phase, drawn, drawing, completed } = do
   takeMVar drawing
   wasDrawn <- readIORef drawn
-  when wasDrawn (write (beginFrame <> "\r\x1b[K" <> endFrame))
+  atomicWriteIORef phase (if wasDrawn then Finishing else Finished)
   putMVar drawing unit
+  when wasDrawn (takeMVar completed)
 
 millisecondsNow :: IO Number
 millisecondsNow = (\instant -> un Milliseconds (unInstant instant)) <$> now # liftEffect
@@ -88,11 +118,11 @@ type Animation = { frame :: Int, position :: Number, velocity :: Number, at :: N
 frameMillis :: Number
 frameMillis = 1000.0 / 60.0
 
--- | Moves a spring with angular frequency 18 and damping ratio 1, Bubbles' defaults, on by
+-- | Moves a spring with damping ratio 1 and this angular frequency (18 is Bubbles' default) on by
 -- | the time that really passed, in steps of at most 1/240 s: a late frame shows the bar
 -- | where it should be by now instead of slowing it down.
-spring :: Number -> Number -> Animation -> Animation
-spring target at animation = (go (min 0.25 ((at - animation.at) / 1000.0)) animation) { frame = animation.frame + 1, at = at }
+spring :: Number -> Number -> Number -> Animation -> Animation
+spring frequency target at animation = (go (min 0.25 ((at - animation.at) / 1000.0)) animation) { frame = animation.frame + 1, at = at }
   where
   go remaining state
     | remaining <= 0.0 = state
@@ -101,11 +131,10 @@ spring target at animation = (go (min 0.25 ((at - animation.at) / 1000.0)) anima
         let acceleration = frequency * frequency * (target - state.position) - 2.0 * frequency * state.velocity
         let velocity = state.velocity + acceleration * dt
         go (remaining - dt) state { position = state.position + velocity * dt, velocity = velocity }
-  frequency = 18.0
 
 -- | The spinner, then the bar across what the counts leave of the terminal's width.
-line :: Boolean -> Int -> Animation -> { files :: Int, warnings :: Int } -> Int -> String
-line colour columns { frame, position } so total =
+line :: Boolean -> Int -> Boolean -> Animation -> { files :: Int, warnings :: Int } -> Int -> String
+line colour columns done { frame, position } so total =
   spinner <> " " <> bar <> counts
   where
   counts = "  " <> padLeft (CodeUnits.length (show total)) (show so.files) <> "/" <> show total <> " files  "
@@ -119,7 +148,7 @@ line colour columns { frame, position } so total =
   partial = eighths `mod` 8
 
   -- The spinner turns about every 80 ms.
-  spinner = painted [ { rgb: accent, glyph: frameOf (frame / 5) } ]
+  spinner = painted [ { rgb: accent, glyph: if done then "✓" else frameOf (frame / 5) } ]
 
   bar = painted (map cell (Array.range 0 (width - 1)))
 
