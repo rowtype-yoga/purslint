@@ -18,12 +18,14 @@ jobs:
         with:
           node-version: "22"
 
+      - uses: oven-sh/setup-bun@v2
+
       - run: npm install -g purescript@0.15.16
       - name: Build the language server the extension bundles
         run: |
-          npm install --no-audit --no-fund
-          npm run build:lsp
-          npm run bundle:lsp
+          bun install
+          bun run build:lsp
+          bun run bundle:lsp
       - run: npm install
         working-directory: vscode-extension
       - run: npx vsce publish --pat "${VSCE_TOKEN}"
