@@ -3,7 +3,7 @@
 -- |
 -- |   ⠹ ████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░   43/105 files    212 found
 -- |
--- | The bar shades from neon yellow to a greener neon yellow, plain under NO_COLOR. Only in a
+-- | The bar shades from neon yellow-green to a bluish neon green, plain under NO_COLOR. Only in a
 -- | terminal: output going to a file or a pipe stays clean. A quick run never waits for it.
 module Main.Progress (Progress, start, stop, inTerminal) where
 
@@ -138,9 +138,9 @@ eighth n = case Array.index [ "▏", "▎", "▍", "▌", "▋", "▊", "▉" ] 
   Just glyph -> glyph
   Nothing -> "█"
 
--- | Neon yellow to a greener neon yellow, interpolated in OKLCH so the shades step evenly.
+-- | Neon yellow-green to a bluish neon green, interpolated in OKLCH so the shades step evenly.
 shade :: Number -> String
-shade t = rgbOf (0.96 + t * (0.90 - 0.96)) (0.21 + t * (0.23 - 0.21)) (108.0 + t * (132.0 - 108.0))
+shade t = rgbOf (0.93 + t * (0.85 - 0.93)) (0.22 + t * (0.16 - 0.22)) (122.0 + t * (178.0 - 122.0))
 
 -- | An OKLCH colour as an sRGB `r;g;b` escape argument, clipped into the sRGB gamut.
 rgbOf :: Number -> Number -> Number -> String
