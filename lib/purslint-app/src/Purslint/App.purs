@@ -34,6 +34,21 @@ import Purslint.Rules.ModuleLength (moduleLengthRule)
 import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
 import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
 import Purslint.Rules.UseIdentity (useIdentityRule)
+import Purslint.Rules.RedundantDo (redundantDoRule)
+import Purslint.Rules.RedundantDollar (redundantDollarRule)
+import Purslint.Rules.UseMapInDo (useMapInDoRule)
+import Purslint.Rules.UseMaybe (useMaybeRule)
+import Purslint.Rules.UseCatMaybes (useCatMaybesRule)
+import Purslint.Rules.UseElem (useElemRule)
+import Purslint.Rules.UseAnyFind (useAnyFindRule)
+import Purslint.Rules.CompareWithEmpty (compareWithEmptyRule)
+import Purslint.Rules.UseVoidLeft (useVoidLeftRule)
+import Purslint.Rules.UseFold (useFoldRule)
+import Purslint.Rules.UseFlip (useFlipRule)
+import Purslint.Rules.UseComposition (useCompositionRule)
+import Purslint.Rules.BooleanIf (booleanIfRule)
+import Purslint.Rules.ArithmeticIdentity (arithmeticIdentityRule)
+import Purslint.Rules.FilterFusion (filterFusionRule)
 import Purslint.Rules.UseLetForPure (useLetForPureRule)
 import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
 import Purslint.Rules.UseSum (useSumRule)
@@ -237,6 +252,21 @@ allRules =
   , useSumRule
   , booleanComparisonRule
   , useIdentityRule
+  , redundantDoRule
+  , redundantDollarRule
+  , useMapInDoRule
+  , useMaybeRule
+  , useCatMaybesRule
+  , useElemRule
+  , useAnyFindRule
+  , compareWithEmptyRule
+  , useVoidLeftRule
+  , useFoldRule
+  , useFlipRule
+  , useCompositionRule
+  , booleanIfRule
+  , arithmeticIdentityRule
+  , filterFusionRule
   ]
 
 

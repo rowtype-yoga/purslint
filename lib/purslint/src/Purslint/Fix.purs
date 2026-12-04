@@ -9,7 +9,8 @@ import Data.Newtype (un)
 import Data.String as String
 import Data.String.CodeUnits as StringCU
 import Data.Monoid.Disj (Disj(..))
-import PureScript.CST (RecoveredParserResult(..), parseExpr)
+import PureScript.CST (RecoveredParserResult(..), parseExpr, parseModule)
+import Purslint.Variables (namesBoundIn, variablesIn)
 import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapExpr)
 import PureScript.CST.Types (Expr(..), SourceRange)
 import Purslint.Types (LintResult(..), LintWarning(..), ReplacementText(..), Suggestion(..))
@@ -89,10 +90,24 @@ applyAllFixes source (LintResult result) = addMissingImports applied.requiredImp
       EQ -> compare b.range.start.column a.range.start.column
       other -> other
 
+  boundHere = case parseModule source of
+    ParseSucceeded mod -> namesBoundIn mod
+    _ -> []
+
+  -- A name a fix brings in means something else where the module binds it itself.
+  introducesBoundName replacement original =
+    Array.any (\name -> Array.elem name boundHere && not (Array.elem name (variablesOf original))) (variablesOf replacement)
+
+  variablesOf text = case parseExpr text of
+    ParseSucceeded expr -> variablesIn expr
+    _ -> []
+
   applyFixIfPossible acc (LintWarning w) =
     if Array.any (overlaps w.range) acc.appliedRanges then acc
     else case w.suggestion of
-      Just (Suggestion s) | not (needsHumanInput (un ReplacementText s.replacement)) ->
+      Just (Suggestion s)
+        | not (needsHumanInput (un ReplacementText s.replacement))
+        , not (introducesBoundName (un ReplacementText s.replacement) (extractRange source w.range)) ->
         { source: replaceRange acc.source w.range (un ReplacementText s.replacement)
         , appliedRanges: Array.cons w.range acc.appliedRanges
         , requiredImports: acc.requiredImports <> s.requiredImports

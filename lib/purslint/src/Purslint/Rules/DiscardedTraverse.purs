@@ -17,7 +17,8 @@ import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Operator(..), QualifiedName(..), Wrapped(..))
 
 -- | Elements of PureScript Style #77: `void (traverse f xs)` builds a structure only to
--- | throw it away; `traverse_ f xs` doesn't. Likewise `for` and `for_`.
+-- | throw it away; `traverse_ f xs` doesn't. Likewise `for` and `for_`, `sequence` and
+-- | `sequence_`.
 discardedTraverseRule :: Rule
 discardedTraverseRule = mkVisitorRule (RuleId "DiscardedTraverse") visitor
   where
@@ -27,7 +28,7 @@ discardedTraverseRule = mkVisitorRule (RuleId "DiscardedTraverse") visitor
   checkExpr :: RuleContext -> Expr Void -> Array LintWarning
   checkExpr ctx expr = case discarded expr of
     Just (ExprApp (ExprIdent (QualifiedName { module: Nothing, name: Ident function })) args)
-      | Array.elem function [ "traverse", "for" ]
+      | Array.elem function [ "traverse", "for", "sequence" ]
       , hasValue ctx.imports "void"
       , Just terms <- traverse term (NEA.toArray args) ->
           [ fixable "DiscardedTraverse" Hint ("void (" <> function <> " …) is " <> function <> "_ …") (rangeOf expr)

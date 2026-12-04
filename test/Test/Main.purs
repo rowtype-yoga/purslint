@@ -62,6 +62,21 @@ import Purslint.Rules.ModuleLength (moduleLengthRule)
 import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
 import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
 import Purslint.Rules.UseIdentity (useIdentityRule)
+import Purslint.Rules.RedundantDo (redundantDoRule)
+import Purslint.Rules.RedundantDollar (redundantDollarRule)
+import Purslint.Rules.UseMapInDo (useMapInDoRule)
+import Purslint.Rules.UseMaybe (useMaybeRule)
+import Purslint.Rules.UseCatMaybes (useCatMaybesRule)
+import Purslint.Rules.UseElem (useElemRule)
+import Purslint.Rules.UseAnyFind (useAnyFindRule)
+import Purslint.Rules.CompareWithEmpty (compareWithEmptyRule)
+import Purslint.Rules.UseVoidLeft (useVoidLeftRule)
+import Purslint.Rules.UseFold (useFoldRule)
+import Purslint.Rules.UseFlip (useFlipRule)
+import Purslint.Rules.UseComposition (useCompositionRule)
+import Purslint.Rules.BooleanIf (booleanIfRule)
+import Purslint.Rules.ArithmeticIdentity (arithmeticIdentityRule)
+import Purslint.Rules.FilterFusion (filterFusionRule)
 import Purslint.Rules.UseLetForPure (useLetForPureRule)
 import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
 import Purslint.Rules.UseSum (useSumRule)
@@ -219,6 +234,7 @@ main = do
       <> useGuardMaybeTests
       <> useMaybeMapTests
       <> styleRuleTests
+      <> hlintRuleTests
       <> redundantFlipTests
       <> useNotElemTests
       <> useMinMaxTests
@@ -1102,6 +1118,110 @@ styleRuleTests =
   , assertSuggestion "BooleanComparison: x /= false" [ booleanComparisonRule ]
       (withPrelude "y = ready /= false")
       "ready"
+  ]
+
+-- | Small rewriting steps from HLint.
+hlintRuleTests :: Array TestResult
+hlintRuleTests =
+  [ assertFix "RedundantDo: a do block with one expression" [ redundantDoRule ]
+      (withPrelude "x = do\n  pure 1")
+      (withPrelude "x = pure 1")
+  , assertWarningCount "RedundantDo: two statements need the do" [ redundantDoRule ]
+      (withPrelude "x = do\n  log \"a\"\n  pure 1")
+      0
+  , assertSuggestion "RedundantDollar: f $ x with an atomic x" [ redundantDollarRule ]
+      (withPrelude "y = show $ x")
+      "show x"
+  , assertWarningCount "RedundantDollar: f $ g x is fine" [ redundantDollarRule ]
+      (withPrelude "y = show $ f x")
+      0
+  , assertSuggestion "UseMapInDo: bind then pure (f x)" [ useMapInDoRule ]
+      (withPrelude "y = do\n  x <- getLine\n  pure (toUpper x)")
+      "toUpper <$> getLine"
+  , assertWarningCount "UseMapInDo: x used twice" [ useMapInDoRule ]
+      (withPrelude "y = do\n  x <- getLine\n  pure (append x x)")
+      0
+  , assertSuggestion "UseMaybe: case over Just and Nothing" [ useMaybeRule ]
+      (withPrelude "y = case m of\n  Just v -> show v\n  Nothing -> \"none\"")
+      "maybe \"none\" show m"
+  , assertSuggestion "UseMaybe: a body that isn't a plain call becomes a lambda" [ useMaybeRule ]
+      (withPrelude "y = case m of\n  Nothing -> 0\n  Just v -> v + 1")
+      "maybe 0 (\\v -> v + 1) m"
+  , assertWarningCount "UseMaybe: a default that is work stays a case" [ useMaybeRule ]
+      (withPrelude "y = case m of\n  Just v -> v\n  Nothing -> expensive 1")
+      0
+  , assertFix "UseMaybe: --fix leaves it alone where the module defines its own maybe" [ useMaybeRule ]
+      (withPrelude "y = case m of\n  Just v -> show v\n  Nothing -> \"none\"\n\nmaybe a b c = a")
+      (withPrelude "y = case m of\n  Just v -> show v\n  Nothing -> \"none\"\n\nmaybe a b c = a")
+  , assertFix "UseFlip: --fix leaves it alone where a where binding is called flip" [ useFlipRule ]
+      (withPrelude "y = go (\\a b -> append b a)\n  where\n  flip = 1")
+      (withPrelude "y = go (\\a b -> append b a)\n  where\n  flip = 1")
+  , assertSuggestion "UseCatMaybes: mapMaybe identity" [ useCatMaybesRule ]
+      (withPrelude "y = mapMaybe identity xs")
+      "catMaybes xs"
+  , assertSuggestion "UseElem: any (_ == a)" [ useElemRule ]
+      (withPrelude "y = any (_ == 3) xs")
+      "elem 3 xs"
+  , assertSuggestion "UseElem: all (\\x -> x /= a)" [ useElemRule ]
+      (withPrelude "y = all (\\x -> x /= a) xs")
+      "notElem a xs"
+  , assertSuggestion "UseElem: any identity" [ useElemRule ]
+      (withPrelude "y = any identity flags")
+      "or flags"
+  , assertSuggestion "UseAnyFind: isJust (find p xs)" [ useAnyFindRule ]
+      (withPrelude "y = isJust (find even xs)")
+      "any even xs"
+  , assertSuggestion "CompareWithEmpty: xs == []" [ compareWithEmptyRule ]
+      (withPrelude "y = xs == []")
+      "null xs"
+  , assertSuggestion "CompareWithEmpty: length xs > 0" [ compareWithEmptyRule ]
+      (withPrelude "y = length xs > 0")
+      "not (null xs)"
+  , assertSuggestion "UseVoidLeft: map (const x) m" [ useVoidLeftRule ]
+      (withPrelude "y = map (const 1) xs")
+      "1 <$ xs"
+  , assertSuggestion "UseVoidLeft: m *> pure x" [ useVoidLeftRule ]
+      (withPrelude "y = launch *> pure 1")
+      "launch $> 1"
+  , assertWarningCount "UseVoidLeft: m *> pure unit is UseVoid's" [ useVoidLeftRule ]
+      (withPrelude "y = launch *> pure unit")
+      0
+  , assertSuggestion "UseFold: foldr (<>) mempty xs" [ useFoldRule ]
+      (withPrelude "y = foldr (<>) mempty xs")
+      "fold xs"
+  , assertSuggestion "UseFlip: \\x y -> f y x" [ useFlipRule ]
+      (withPrelude "y = \\a b -> append b a")
+      "flip append"
+  , assertSuggestion "UseComposition: \\x -> f (g x)" [ useCompositionRule ]
+      (withPrelude "y = map (\\x -> show (negate x)) xs")
+      "show <<< negate"
+  , assertSuggestion "UseComposition: three deep" [ useCompositionRule ]
+      (withPrelude "y = \\x -> f (g (h x))")
+      "f <<< g <<< h"
+  , assertWarningCount "UseComposition: x used elsewhere" [ useCompositionRule ]
+      (withPrelude "y = \\x -> f x (g x)")
+      0
+  , assertSuggestion "BooleanIf: if a then b else false" [ booleanIfRule ]
+      (withPrelude "y = if ready then checked else false")
+      "ready && checked"
+  , assertSuggestion "BooleanIf: if a then true else b" [ booleanIfRule ]
+      (withPrelude "y = if ready then true else fallback x")
+      "ready || fallback x"
+  , assertSuggestion "ArithmeticIdentity: x + 0" [ arithmeticIdentityRule ]
+      (withPrelude "y = count + 0")
+      "count"
+  , assertSuggestion "ArithmeticIdentity: 1 * (a + b)" [ arithmeticIdentityRule ]
+      (withPrelude "y = 1 * (a + b)")
+      "(a + b)"
+  , assertSuggestion "FilterFusion: filter p (filter q xs)" [ filterFusionRule ]
+      (withPrelude "y = filter even (filter positive xs)")
+      "filter (\\x -> positive x && even x) xs"
+  , assertSuggestion "FilterFusion: picks a name the predicates don't use" [ filterFusionRule ]
+      (withPrelude "y = filter (_ > x) (filter positive xs)")
+      "filter (\\y -> positive y && (_ > x) y) xs"
+  , assertSuggestion "DiscardedTraverse: void (sequence xs)" [ discardedTraverseRule ]
+      (withPrelude "y = void (sequence actions)")
+      "sequence_ actions"
   ]
 
 useUnlessTests :: Array TestResult

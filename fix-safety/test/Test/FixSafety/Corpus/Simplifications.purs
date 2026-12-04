@@ -7,10 +7,10 @@ import Prelude
 import Control.Alt ((<|>))
 import Control.Alternative (guard)
 import Control.Plus (empty)
-import Data.Array (catMaybes, findIndex, head, mapMaybe, reverse)
+import Data.Array (catMaybes, filter, find, findIndex, head, mapMaybe, reverse)
 import Data.Either (Either(..), either)
 import Data.Foldable (foldl, foldr)
-import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..), fst, snd)
 
@@ -112,3 +112,18 @@ discardedTraverse = void (traverse justShow [ 1, 2 ])
 
 useSum :: Array Int -> Int
 useSum xs = foldl (+) 0 xs
+
+useAnyFind :: Array Int -> Boolean
+useAnyFind xs = isJust (find (_ > 2) xs)
+
+useFold :: Array String -> String
+useFold xs = foldr (<>) mempty xs
+
+booleanIf :: Boolean -> Boolean -> Boolean
+booleanIf ready checked = if ready then checked else false
+
+arithmeticIdentity :: Int -> Int
+arithmeticIdentity count = count + 0
+
+filterFusion :: Array Int -> Array Int
+filterFusion xs = filter (_ > 1) (filter (_ < 10) xs)

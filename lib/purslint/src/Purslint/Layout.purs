@@ -34,13 +34,13 @@ printNodeInPlaceAt column node = case Array.uncons tokens of
         String.trim (foldMap (printShifted (column - first.range.start.column)) tokens)
   _ -> printAt column tokens
   where
-  tokens = TokenList.toArray (tokensOf node)
+  tokens = withinRange (TokenList.toArray (tokensOf node))
   lineStarts = Array.filter (Array.any isLine <<< _.leadingComments)
 
 -- | Prints a node exactly as it stands, every line where it was: for taking away what
 -- | surrounds it without touching its layout.
 printNodeAsIs :: forall node. TokensOf node => node -> String
-printNodeAsIs node = String.trim (foldMap (printShifted 0) (TokenList.toArray (tokensOf node)))
+printNodeAsIs node = String.trim (foldMap (printShifted 0) (withinRange (TokenList.toArray (tokensOf node))))
 
 -- | Prints a node with its first token at the given column; see `printAt`.
 printNodeAt :: forall node. TokensOf node => Int -> node -> String
@@ -50,7 +50,7 @@ printNodeAt column = printAt column <<< TokenList.toArray <<< tokensOf
 -- | up to it. Every following line moves by the same amount, but at least far enough to stay
 -- | right of that column, as layout needs.
 printAt :: Int -> Array SourceToken -> String
-printAt column tokens = String.trim case Array.uncons tokens of
+printAt column allTokens = String.trim case Array.uncons tokens of
   Nothing -> ""
   Just { head: first, tail: rest } ->
     foldMap (\comment -> comment <> "\n" <> power " " column) (commentsBefore first)
@@ -58,6 +58,7 @@ printAt column tokens = String.trim case Array.uncons tokens of
       <> foldMap printTrailing first.trailingComments
       <> foldMap (printShifted (shiftAfter first rest)) rest
   where
+  tokens = withinRange allTokens
   commentsBefore token = token.leadingComments # Array.mapMaybe case _ of
     Comment text -> Just text
     _ -> Nothing
@@ -68,6 +69,13 @@ printAt column tokens = String.trim case Array.uncons tokens of
     case Array.head (Array.sort lineStarts) of
       Nothing -> towardsColumn
       Just leftmost -> max towardsColumn (column + 2 - leftmost)
+
+-- | A comment after the last token lies outside the node's range, so a fix that replaces
+-- | the range leaves it where it is; printing it too would duplicate it.
+withinRange :: Array SourceToken -> Array SourceToken
+withinRange tokens = case Array.unsnoc tokens of
+  Just { init, last } -> Array.snoc init last { trailingComments = [] }
+  Nothing -> tokens
 
 printShifted :: Int -> SourceToken -> String
 printShifted shift token =
