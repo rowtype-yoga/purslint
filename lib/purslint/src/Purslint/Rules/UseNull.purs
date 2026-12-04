@@ -24,7 +24,7 @@ useNullRule = mkVisitorRule (RuleId "UseNull") visitor
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of
     -- Match: length x == 0 or 0 == length x
-    ExprOp lhs ops | hasOp imports "==" && hasValue imports "null" ->
+    ExprOp lhs ops | hasOp imports "==" ->
       case NEA.toArray ops of
         [Tuple qn rhs] | isEqOp qn ->
           -- length x == 0

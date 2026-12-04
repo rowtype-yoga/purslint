@@ -601,6 +601,21 @@ etaReduceDeclTests =
           == "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..), maybe)\n\nf :: Maybe Int -> String\nf m = maybe \"none\" show m\n"
       )
       "Maybe(..) is still used in the signature"
+  , assertWarningCount "A rule doesn't take the module's own id for the identity function" [ redundantIdRule ]
+      (withPrelude "blocks from = [ block (id \"column\") ]\n  where\n  id name = \"ground-\" <> show from <> name")
+      0
+  , assertWarningCount "...while a lambda's own parameter may still go" [ etaReduceRule ]
+      (withPrelude "x = map (\\v -> show v) xs\n\ny v = v")
+      1
+  , assertSuggestion "UseIsJust: applied to its Maybe" [ useIsJustRule ]
+      (withPrelude "x = maybe false (const true) m")
+      "isJust m"
+  , assertSuggestion "UseFromMaybe: applied to its Maybe" [ useFromMaybeRule ]
+      (withPrelude "x = maybe 0 identity m")
+      "fromMaybe 0 m"
+  , assertSuggestion "UseFor: applied to its arguments" [ useForRule ]
+      (withPrelude "x = flip traverse xs act")
+      "for xs act"
   , assertWarningCount "EtaReduceDecl: no fire on foo x = x" [ etaReduceDeclRule ]
       (withPrelude "foo x = x")
       0
@@ -1949,13 +1964,13 @@ useZipTests =
 useReplicateTests :: Array TestResult
 useReplicateTests =
   [ assertWarningCount "UseReplicate: take n (repeat x)" [ useReplicateRule ]
-      (withPrelude "x = take 3 (repeat 1)")
+      (withPrelude "import Data.List.Lazy (repeat, take)\n\nx = take 3 (repeat 1)")
       1
   , assertRuleId "UseReplicate: correct rule id" [ useReplicateRule ]
-      (withPrelude "x = take 3 (repeat 1)")
+      (withPrelude "import Data.List.Lazy (repeat, take)\n\nx = take 3 (repeat 1)")
       "UseReplicate"
   , assertSuggestion "UseReplicate: suggests replicate" [ useReplicateRule ]
-      (withPrelude "x = take 3 (repeat 1)")
+      (withPrelude "import Data.List.Lazy (repeat, take)\n\nx = take 3 (repeat 1)")
       "replicate 3 1"
   , assertWarningCount "UseReplicate: no fire on take n xs" [ useReplicateRule ]
       (withPrelude "x = take 3 xs")

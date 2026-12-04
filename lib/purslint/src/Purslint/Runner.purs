@@ -8,19 +8,21 @@ import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..))
 import Data.Lazy (Lazy, defer, force)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), maybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.String as String
 import Data.Tuple.Nested ((/\))
 import Data.Newtype (un)
 import PureScript.CST (RecoveredParserResult(..), parseExpr, parseModule)
 import PureScript.CST.Errors (printParseError)
-import PureScript.CST.Range (tokensOf)
+import PureScript.CST.Range (rangeOf, tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Types (ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), SourcePos, SourceToken)
 import Purslint.Fix (applyAllFixes, extractRange)
 import Purslint.Imports (getImportInfo, ImportInfo)
 import Purslint.Precedence (Shape(..), needsParens, shapeOf)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor)
-import PureScript.CST.Traversal (foldMapModule)
+import PureScript.CST.Traversal (defaultMonoidalVisitor, foldMapExpr, foldMapModule)
+import Purslint.Variables (boundBy, namesBoundIn, variablesIn)
 import Purslint.Types (LintResult(..), LintWarning(..), ReplacementText(..), SourceCode(..), Suggestion(..))
 import Unsafe.Coerce (unsafeCoerce)
 
@@ -29,11 +31,42 @@ import Unsafe.Coerce (unsafeCoerce)
 runRules :: Array Rule -> SourceCode -> Either String LintResult
 runRules rules (SourceCode source) =
   case parseModule source of
-    ParseSucceeded m -> Right $ keepPrecedence source (defer \_ -> TokenList.toArray (tokensOf m)) (runOnModule rules (toVoidModule m))
+    ParseSucceeded m -> Right $ keepPrecedence source (defer \_ -> TokenList.toArray (tokensOf m)) (respectingOwnNames source (toVoidModule m) (runOnModule rules (toVoidModule m)))
     ParseSucceededWithErrors _ errors -> Left $ describeParseError (NEA.head errors)
     ParseFailed error -> Left $ describeParseError error
   where
   describeParseError { position, error } = "Parse error at " <> show (position.line + 1) <> ":" <> show (position.column + 1) <> ": " <> printParseError error
+
+-- | Leaves out suggestions that would take away a name the module defines itself, outside
+-- | the code they replace: a rule that reads `id "column"` as the identity function, where a
+-- | `where` clause defines its own `id`, would change what the code does. Names the replaced
+-- | code binds itself, like the `x` of `\x -> f x`, may go.
+respectingOwnNames :: String -> Module Void -> LintResult -> LintResult
+respectingOwnNames source m (LintResult result) = LintResult result { warnings = Array.filter keeps result.warnings }
+  where
+  ownNames = namesBoundIn m
+  keeps (LintWarning warning) = case warning.suggestion of
+    -- Only where both sides read as expressions; a declaration's or a statement's text can't
+    -- be compared this way.
+    Just (Suggestion suggestion)
+      | Just original <- wholeExpr (extractRange source warning.range)
+      , Just replacement <- wholeExpr (un ReplacementText suggestion.replacement) -> do
+          let replacementNames = variablesIn replacement
+          let removed = Array.filter (\name -> not (Array.elem name replacementNames)) (variablesIn original)
+          let boundInside = bindersIn original
+          not (Array.any (\name -> Array.elem name ownNames && not (Array.elem name boundInside)) removed)
+    _ -> true
+
+  bindersIn = foldMapExpr defaultMonoidalVisitor { onBinder = boundBy }
+
+  -- The text as one expression, all of it: the parser also reads a mere beginning, like the
+  -- `f (Just x)` of a clause `f (Just x) = …`.
+  wholeExpr text = case parseExpr text of
+    ParseSucceeded expr
+      | lastLine <- Array.length (String.split (String.Pattern "\n") (String.trim text)) - 1
+      , (rangeOf expr).end.line == lastLine
+      , (rangeOf expr).end.column == String.length (fromMaybe "" (Array.last (String.split (String.Pattern "\n") (String.trim text)))) -> Just expr
+    _ -> Nothing
 
 -- | Applies the rules' fixes, then again to the result, until the code stops changing:
 -- | a fix can uncover or overlap another one. Gives up after ten passes.

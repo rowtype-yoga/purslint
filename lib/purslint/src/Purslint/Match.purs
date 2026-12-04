@@ -11,15 +11,19 @@ module Purslint.Match
   , lambdaOf
   , singleLine
   , notParenthesised
+  , leading
   ) where
 
 import Prelude
 
+import Data.Array as Array
 import Data.Array.NonEmpty as NEA
+import Data.Foldable (foldMap)
 import Data.Maybe (Maybe(..))
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
 import PureScript.CST.Range (rangeOf)
+import Purslint.Layout (printArgument)
 import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), IntValue(..), Name(..), Operator(..), Proper(..), QualifiedName(..), Wrapped(..))
 
 -- | The expression inside any parentheses.
@@ -88,3 +92,16 @@ notParenthesised :: forall a. (Expr Void -> Array a) -> Expr Void -> Array a
 notParenthesised check = case _ of
   ExprParens _ -> []
   expr -> check expr
+
+-- | The first `n` arguments, and the rest printed as they will follow the replacement:
+-- | `maybe false (const true) m` is `maybe false (const true)` applied to ` m`. Nothing when
+-- | there are fewer, or when one is a type application.
+leading :: Int -> NEA.NonEmptyArray (AppSpine Expr Void) -> Maybe { first :: Array (Expr Void), rest :: String }
+leading n args = do
+  terms <- traverse term (NEA.toArray args)
+  if Array.length terms < n then Nothing
+  else Just { first: Array.take n terms, rest: foldMap (\argument -> " " <> printArgument argument) (Array.drop n terms) }
+  where
+  term = case _ of
+    AppTerm value -> Just value
+    AppType _ _ -> Nothing

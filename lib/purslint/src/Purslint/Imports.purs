@@ -18,6 +18,8 @@ type ImportInfo =
   , preludeOps :: Set String
     -- Whether Prelude is imported (open or with specific imports)
   , hasPrelude :: Boolean
+    -- Which module each value imported by name, unqualified, comes from, from any module
+  , origins :: Array { name :: String, moduleName :: String }
   }
 
 -- | Check if a module is prelude-like (for debugging)
@@ -47,6 +49,9 @@ preludeModules = Set.fromFoldable
   , "Data.Either"
   , "Data.Bifunctor"
   , "Data.List"
+  , "Data.List.Lazy"
+  , "Control.Plus"
+  , "Control.Alt"
   ]
 
 -- | Standard Prelude values we care about
@@ -75,6 +80,52 @@ standardValues = Set.fromFoldable
   , "repeat", "replicate"
   ]
 
+-- | The standard values each Prelude-like module exports: an open import of `Prelude`
+-- | brings in `map` but not `catMaybes`. Kept to what the rules ask about, and rather too
+-- | few than too many: a name missing here only makes a rule hold back.
+exportedValues :: String -> Array String
+exportedValues = case _ of
+  "Prelude" -> [ "map", "identity", "not", "bind", "pure", "join", "when", "unless", "const", "void", "flip", "mempty", "max", "min", "compare", "comparing", "negate" ]
+  "Data.Functor" -> [ "map", "void" ]
+  "Data.Foldable" -> [ "traverse_", "for_", "or", "and", "any", "all", "length", "null", "elem", "notElem", "fold", "foldMap", "foldr", "foldl", "minimum", "maximum", "findMap" ]
+  "Data.Traversable" -> [ "traverse", "sequence", "sequenceA", "for" ]
+  "Control.Applicative" -> [ "pure", "when", "unless" ]
+  "Control.Monad" -> [ "join", "when", "unless", "bind", "pure" ]
+  "Control.Bind" -> [ "bind", "join" ]
+  "Control.Alternative" -> [ "guard", "empty" ]
+  "Control.Plus" -> [ "empty" ]
+  "Data.Function" -> [ "flip", "const", "on" ]
+  "Data.Eq" -> []
+  "Data.Boolean" -> []
+  "Data.Maybe" -> [ "maybe", "fromMaybe", "isJust", "isNothing", "Just", "Nothing" ]
+  "Data.Tuple" -> [ "fst", "snd", "uncurry" ]
+  "Data.Monoid" -> [ "mempty" ]
+  "Data.Semigroup" -> []
+  "Data.Ord" -> [ "compare", "comparing", "min", "max" ]
+  "Data.Array" -> [ "concat", "concatMap", "length", "null", "head", "last", "take", "reverse", "sort", "elem", "notElem", "elemIndex", "findIndex", "catMaybes", "mapMaybe", "findMap", "span", "zip", "zipWith", "replicate", "any", "all", "foldl", "foldr", "foldMap", "fold" ]
+  "Data.Either" -> [ "either", "Left", "Right" ]
+  "Data.Bifunctor" -> [ "bimap" ]
+  "Data.List.Lazy" -> [ "repeat", "take", "replicate", "length", "null", "head", "last", "reverse", "concat", "concatMap", "catMaybes", "mapMaybe", "zip", "zipWith" ]
+  "Data.List" -> [ "concat", "concatMap", "length", "null", "head", "last", "take", "reverse", "sort", "elem", "notElem", "elemIndex", "findIndex", "catMaybes", "mapMaybe", "span", "zip", "zipWith", "replicate" ]
+  _ -> []
+
+exportedOps :: String -> Array String
+exportedOps = case _ of
+  "Prelude" -> [ "<$>", "<#>", "<*>", ">>=", "=<<", "*>", "<<<", ">>>", "==", "/=", "<>", ">", ">=", "<", "<=", "$>", "&&", "||" ]
+  "Data.Functor" -> [ "<$>", "<#>", "$>" ]
+  "Control.Applicative" -> [ "<*>", "*>" ]
+  "Control.Bind" -> [ ">>=", "=<<" ]
+  "Control.Monad" -> [ ">>=", "=<<" ]
+  "Control.Alternative" -> [ "<|>" ]
+  "Control.Alt" -> [ "<|>" ]
+  "Data.Eq" -> [ "==", "/=" ]
+  "Data.Semigroup" -> [ "<>" ]
+  "Data.Ord" -> [ ">", ">=", "<", "<=" ]
+  "Data.Array" -> [ "!!" ]
+  "Data.List.Lazy" -> [ "!!" ]
+  "Data.List" -> [ "!!" ]
+  _ -> []
+
 -- | Standard Prelude operators we care about
 standardOps :: Set String  
 standardOps = Set.fromFoldable
@@ -96,11 +147,29 @@ mergeInfo a b =
   { preludeValues: Set.union a.preludeValues b.preludeValues
   , preludeOps: Set.union a.preludeOps b.preludeOps
   , hasPrelude: a.hasPrelude || b.hasPrelude
+  , origins: a.origins <> b.origins
   }
 
 -- | Analyze a single import declaration
 analyzeImport :: ImportDecl Void -> ImportInfo
-analyzeImport (ImportDecl imp) =
+analyzeImport decl = (preludeInfo decl) { origins = originsOf decl }
+
+-- | The values an unqualified import names, with the module they come from.
+originsOf :: ImportDecl Void -> Array { name :: String, moduleName :: String }
+originsOf (ImportDecl imp) = case imp.qualified, imp.names of
+  Nothing, Just (Tuple Nothing delimited) ->
+    getDelimitedItems delimited # Array.mapMaybe getImportValue # map { name: _, moduleName }
+  _, _ -> []
+  where
+  moduleName = case imp.module of
+    Name { name: ModuleName n } -> n
+
+-- | Where the value with this name was imported from, when it was imported by name.
+originOf :: ImportInfo -> String -> Maybe String
+originOf info name = _.moduleName <$> Array.find (\o -> o.name == name) info.origins
+
+preludeInfo :: ImportDecl Void -> ImportInfo
+preludeInfo (ImportDecl imp) =
   let
     moduleName = case imp.module of
       Name { name: ModuleName n } -> n
@@ -113,20 +182,22 @@ analyzeImport (ImportDecl imp) =
       -- Not a Prelude-like module or it's qualified - ignore
       emptyInfo
     else case imp.names of
-      -- Open import: import Prelude
+      -- Open import: import Prelude, which brings in what that module exports
       Nothing ->
-        { preludeValues: standardValues
-        , preludeOps: standardOps
+        { preludeValues: Set.fromFoldable (exportedValues moduleName)
+        , preludeOps: Set.fromFoldable (exportedOps moduleName)
         , hasPrelude: moduleName == "Prelude"
+        , origins: []
         }
       -- Selective import: import Prelude (map, (<$>))
       Just (Tuple hiding delimited) ->
         case hiding of
-          -- Hiding import - assume everything except hidden is available
-          Just _ -> 
-            { preludeValues: standardValues
-            , preludeOps: standardOps
+          -- Hiding import - assume everything it exports except the hidden is available
+          Just _ ->
+            { preludeValues: Set.fromFoldable (exportedValues moduleName)
+            , preludeOps: Set.fromFoldable (exportedOps moduleName)
             , hasPrelude: moduleName == "Prelude"
+            , origins: []
             }
           -- Explicit imports
           Nothing ->
@@ -138,13 +209,15 @@ analyzeImport (ImportDecl imp) =
               { preludeValues: Set.fromFoldable vals
               , preludeOps: Set.fromFoldable ops
               , hasPrelude: moduleName == "Prelude"
+              , origins: []
               }
 
 emptyInfo :: ImportInfo
-emptyInfo = 
+emptyInfo =
   { preludeValues: Set.empty
   , preludeOps: Set.empty
   , hasPrelude: false
+  , origins: []
   }
 
 -- | Extract items from a DelimitedNonEmpty

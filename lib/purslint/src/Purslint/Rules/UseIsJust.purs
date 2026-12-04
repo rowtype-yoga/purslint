@@ -2,6 +2,8 @@ module Purslint.Rules.UseIsJust where
 
 import Prelude
 
+import Purslint.Match (leading)
+
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
@@ -22,8 +24,8 @@ useIsJustRule = mkVisitorRule (RuleId "UseIsJust") visitor
   checkExpr imports expr = case expr of
     -- Match: maybe false (const true)
     ExprApp fnExpr args | isMaybe imports fnExpr ->
-      case NEA.toArray args of
-        [AppTerm falseExpr, AppTerm constTrueExpr] 
+      case leading 2 args of
+        Just { first: [ falseExpr, constTrueExpr ], rest }
           | isFalse falseExpr && isConstTrue imports constTrueExpr ->
             [ LintWarning
                 { ruleId: RuleId "UseIsJust"
@@ -31,7 +33,7 @@ useIsJustRule = mkVisitorRule (RuleId "UseIsJust") visitor
                 , range: rangeOf expr
                 , severity: Warning
                 , suggestion: Just $ Suggestion
-                    { replacement: ReplacementText "isJust"
+                    { replacement: ReplacementText ("isJust" <> rest)
                     , description: SuggestionDescription "Use isJust instead of maybe false (const true)"
                       , requiredImports: [ importing "Data.Maybe" "isJust" ]
                     }

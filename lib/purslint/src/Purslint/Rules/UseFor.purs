@@ -2,11 +2,13 @@ module Purslint.Rules.UseFor where
 
 import Prelude
 
+import Purslint.Match (leading)
+
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -23,9 +25,9 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
     -- Match: flip traverse
     ExprApp fnExpr args
       | isFlip imports fnExpr ->
-        case NEA.toArray args of
-          [AppTerm innerExpr] ->
-            checkTraverse imports expr (unwrapParens innerExpr)
+        case leading 1 args of
+          Just { first: [ innerExpr ], rest } ->
+            checkTraverse imports expr rest (unwrapParens innerExpr)
           _ -> []
     _ -> []
 
@@ -33,8 +35,8 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
   unwrapParens (ExprParens (Wrapped { value })) = unwrapParens value
   unwrapParens e = e
 
-  checkTraverse :: ImportInfo -> Expr Void -> Expr Void -> Array LintWarning
-  checkTraverse imports fullExpr innerExpr =
+  checkTraverse :: ImportInfo -> Expr Void -> String -> Expr Void -> Array LintWarning
+  checkTraverse imports fullExpr rest innerExpr =
     case innerExpr of
       ExprIdent (QualifiedName { module: Nothing, name: Ident name })
         | name == "traverse" && hasValue imports "traverse" ->
@@ -44,9 +46,9 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
               , range: rangeOf fullExpr
               , severity: Warning
               , suggestion: Just $ Suggestion
-                  { replacement: ReplacementText "for"
+                  { replacement: ReplacementText ("for" <> rest)
                   , description: SuggestionDescription "Use for instead of flip traverse"
-                    , requiredImports: []
+                    , requiredImports: [ importing "Data.Traversable" "for" ]
                   }
               }
           ]
@@ -57,9 +59,9 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
               , range: rangeOf fullExpr
               , severity: Warning
               , suggestion: Just $ Suggestion
-                  { replacement: ReplacementText "for_"
+                  { replacement: ReplacementText ("for_" <> rest)
                   , description: SuggestionDescription "Use for_ instead of flip traverse_"
-                    , requiredImports: []
+                    , requiredImports: [ importing "Data.Foldable" "for_" ]
                   }
               }
           ]

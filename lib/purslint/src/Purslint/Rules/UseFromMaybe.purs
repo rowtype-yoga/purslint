@@ -2,6 +2,8 @@ module Purslint.Rules.UseFromMaybe where
 
 import Prelude
 
+import Purslint.Match (leading)
+
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
@@ -23,8 +25,8 @@ useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
   checkExpr imports expr = case expr of
     -- Match: maybe x id
     ExprApp fnExpr args | isMaybe imports fnExpr ->
-      case NEA.toArray args of
-        [AppTerm defaultVal, AppTerm fn] | isId imports fn ->
+      case leading 2 args of
+        Just { first: [ defaultVal, fn ], rest } | isId imports fn ->
           let defaultText = printArgument defaultVal
           in
             [ LintWarning
@@ -33,7 +35,7 @@ useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
                 , range: rangeOf expr
                 , severity: Warning
                 , suggestion: Just $ Suggestion
-                    { replacement: ReplacementText ("fromMaybe " <> defaultText)
+                    { replacement: ReplacementText ("fromMaybe " <> defaultText <> rest)
                     , description: SuggestionDescription "Use fromMaybe instead of maybe x id"
                       , requiredImports: [ importing "Data.Maybe" "fromMaybe" ]
                     }

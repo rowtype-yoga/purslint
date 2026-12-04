@@ -6,7 +6,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), Name(..), QualifiedName(..), Wrapped(..))
@@ -50,7 +50,7 @@ useComparingRule = mkVisitorRule (RuleId "UseComparing") visitor
                 , suggestion: Just $ Suggestion
                     { replacement: ReplacementText ("comparing " <> f1)
                     , description: SuggestionDescription "Use comparing instead of lambda with compare"
-                      , requiredImports: []
+                      , requiredImports: [ importing "Data.Ord" "comparing" ]
                     }
                 }
             ]

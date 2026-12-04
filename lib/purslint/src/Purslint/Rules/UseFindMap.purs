@@ -8,7 +8,7 @@ import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
 import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importingAlongside)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -54,11 +54,7 @@ useFindMapRule = mkVisitorRule (RuleId "UseFindMap") visitor
                       { replacement: ReplacementText ("findMap " <> f <> " " <> x)
                       , description: SuggestionDescription "Use findMap instead of head composed with mapMaybe"
                       , requiredImports:
-                          [ { moduleName: "Data.Array"
-                            , importItem: Just "findMap"
-                            , codeText: Just "findMap"
-                            , qualifier: Nothing
-                            }
+                          [ importingAlongside imports.origins "mapMaybe" "Data.Array" "findMap"
                           ]
                       }
                   }

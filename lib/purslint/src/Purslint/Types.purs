@@ -2,7 +2,8 @@ module Purslint.Types where
 
 import Prelude
 
-import Data.Maybe (Maybe(..))
+import Data.Array as Array
+import Data.Maybe (Maybe(..), maybe)
 import Data.Newtype (class Newtype)
 import PureScript.CST.Types as CST
 
@@ -40,6 +41,13 @@ type RequiredImport =
   }
 
 -- | A plain `import moduleName (item)` a fix needs.
+-- | An import of the item from the module that the code being replaced took `existing`
+-- | from, so a list's `mapMaybe` brings a list's `catMaybes`; from the default module where
+-- | the module doesn't import `existing` by name.
+importingAlongside :: Array { name :: String, moduleName :: String } -> String -> String -> String -> RequiredImport
+importingAlongside origins existing defaultModule item =
+  importing (maybe defaultModule _.moduleName (Array.find (\o -> o.name == existing) origins)) item
+
 importing :: String -> String -> RequiredImport
 importing moduleName item = { moduleName, importItem: Just item, codeText: Just item, qualifier: Nothing }
 

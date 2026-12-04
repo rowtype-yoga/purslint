@@ -8,7 +8,7 @@ import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
 import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importingAlongside)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
@@ -42,11 +42,7 @@ useReplicateRule = mkVisitorRule (RuleId "UseReplicate") visitor
                           { replacement: ReplacementText ("replicate " <> n <> " " <> xText)
                           , description: SuggestionDescription "Use replicate instead of take n (repeat x)"
                           , requiredImports:
-                              [ { moduleName: "Data.Array"
-                                , importItem: Just "replicate"
-                                , codeText: Just "replicate"
-                                , qualifier: Nothing
-                                }
+                              [ importingAlongside imports.origins "take" "Data.Array" "replicate"
                               ]
                           }
                       }

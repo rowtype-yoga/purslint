@@ -5,7 +5,7 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Binder(..), Expr(..), Ident(..), Name(..), Proper(..), QualifiedName(..), Wrapped(..))
@@ -37,7 +37,7 @@ useFstSndRule = mkVisitorRule (RuleId "UseFstSnd") visitor
                         , suggestion: Just $ Suggestion
                             { replacement: ReplacementText "fst"
                             , description: SuggestionDescription "Use fst instead of lambda extracting first element"
-                              , requiredImports: []
+                              , requiredImports: [ importing "Data.Tuple" "fst" ]
                             }
                         }
                     ]
@@ -50,7 +50,7 @@ useFstSndRule = mkVisitorRule (RuleId "UseFstSnd") visitor
                         , suggestion: Just $ Suggestion
                             { replacement: ReplacementText "snd"
                             , description: SuggestionDescription "Use snd instead of lambda extracting second element"
-                              , requiredImports: []
+                              , requiredImports: [ importing "Data.Tuple" "snd" ]
                             }
                         }
                     ]

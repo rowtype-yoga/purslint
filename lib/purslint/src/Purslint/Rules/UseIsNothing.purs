@@ -2,6 +2,8 @@ module Purslint.Rules.UseIsNothing where
 
 import Prelude
 
+import Purslint.Match (leading)
+
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
@@ -22,8 +24,8 @@ useIsNothingRule = mkVisitorRule (RuleId "UseIsNothing") visitor
   checkExpr imports expr = case expr of
     -- Match: maybe true (const false)
     ExprApp fnExpr args | isMaybe imports fnExpr ->
-      case NEA.toArray args of
-        [AppTerm trueExpr, AppTerm constFalseExpr] 
+      case leading 2 args of
+        Just { first: [ trueExpr, constFalseExpr ], rest } 
           | isTrue trueExpr && isConstFalse imports constFalseExpr ->
             [ LintWarning
                 { ruleId: RuleId "UseIsNothing"
@@ -31,7 +33,7 @@ useIsNothingRule = mkVisitorRule (RuleId "UseIsNothing") visitor
                 , range: rangeOf expr
                 , severity: Warning
                 , suggestion: Just $ Suggestion
-                    { replacement: ReplacementText "isNothing"
+                    { replacement: ReplacementText ("isNothing" <> rest)
                     , description: SuggestionDescription "Use isNothing instead of maybe true (const false)"
                       , requiredImports: [ importing "Data.Maybe" "isNothing" ]
                     }

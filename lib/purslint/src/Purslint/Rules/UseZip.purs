@@ -8,7 +8,7 @@ import Purslint.Imports (ImportInfo, hasValue)
 import Purslint.Print (printExpr)
 import Purslint.Layout (printArgument)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importingAlongside)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Expr(..), Ident(..), Proper(..), QualifiedName(..), Wrapped(..))
@@ -36,7 +36,7 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
                   , suggestion: Just $ Suggestion
                       { replacement: ReplacementText "zip"
                       , description: SuggestionDescription "Use zip instead of zipWith Tuple"
-                        , requiredImports: []
+                        , requiredImports: [ importingAlongside imports.origins "zipWith" "Data.Array" "zip" ]
                       }
                   }
               ]
@@ -53,7 +53,7 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
                     , suggestion: Just $ Suggestion
                         { replacement: ReplacementText ("zip " <> x)
                         , description: SuggestionDescription "Use zip instead of zipWith Tuple"
-                          , requiredImports: []
+                          , requiredImports: [ importingAlongside imports.origins "zipWith" "Data.Array" "zip" ]
                         }
                     }
                 ]
@@ -72,7 +72,7 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
                     , suggestion: Just $ Suggestion
                         { replacement: ReplacementText ("zip " <> x <> " " <> y)
                         , description: SuggestionDescription "Use zip instead of zipWith Tuple"
-                          , requiredImports: []
+                          , requiredImports: [ importingAlongside imports.origins "zipWith" "Data.Array" "zip" ]
                         }
                     }
                 ]

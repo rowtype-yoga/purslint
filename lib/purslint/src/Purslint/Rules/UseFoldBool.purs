@@ -37,10 +37,10 @@ useFoldBoolRule = mkVisitorRule (RuleId "UseFoldBool") visitor
   checkFoldArgs :: ImportInfo -> Expr Void -> Expr Void -> Expr Void -> Expr Void -> String -> Array LintWarning
   checkFoldArgs imports fullExpr _fn opArg initArg appliedTo
     -- foldr/foldl (&&) true -> and
-    | isAndOp opArg && isTrue initArg && hasValue imports "and" =
+    | isAndOp opArg && isTrue initArg =
         [ mkWarning fullExpr "foldr/foldl (&&) true" "and" appliedTo ]
     -- foldr/foldl (||) false -> or  
-    | isOrOp opArg && isFalse initArg && hasValue imports "or" =
+    | isOrOp opArg && isFalse initArg =
         [ mkWarning fullExpr "foldr/foldl (||) false" "or" appliedTo ]
     | otherwise = []
 
