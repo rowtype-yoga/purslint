@@ -13,6 +13,7 @@ import Data.Array as Array
 import Data.Int as Int
 import Data.Maybe (Maybe(..), isJust)
 import Data.Either (Either(..))
+import Data.Foldable (foldl)
 import Data.String (Pattern(..), joinWith)
 import Data.String as String
 import Data.String.CodeUnits as CodeUnits
@@ -59,7 +60,9 @@ start total checked = do
     let target = if total == 0 then 1.0 else Int.toNumber so.files / Int.toNumber total
     let next = spring target at state
     unless done do
-      write ("\r\x1b[K" <> draw next so total)
+      -- In one write, inside the terminal's synchronized output, drawn over the old line and
+      -- only then cleared to its end: the line is never seen half drawn or empty.
+      write (beginFrame <> "\r" <> draw next so total <> "\x1b[K" <> endFrame)
       atomicWriteIORef progress.drawn true
     putMVar progress.drawing unit
     unless done do
@@ -74,7 +77,7 @@ stop { finished, drawn, drawing } = do
   atomicWriteIORef finished true
   takeMVar drawing
   wasDrawn <- readIORef drawn
-  when wasDrawn (write "\r\x1b[K")
+  when wasDrawn (write (beginFrame <> "\r\x1b[K" <> endFrame))
   putMVar drawing unit
 
 millisecondsNow :: IO Number
@@ -115,22 +118,37 @@ line colour columns { frame, position } so total =
   full = eighths / 8
   partial = eighths `mod` 8
 
-  -- The spinner turns about every 80 ms, as before.
-  spinner = paint (Just accent) (frameOf (frame / 5))
+  -- The spinner turns about every 80 ms.
+  spinner = painted [ { rgb: accent, glyph: frameOf (frame / 5) } ]
 
-  bar = joinWith "" (map cell (Array.range 0 (width - 1)))
+  bar = painted (map cell (Array.range 0 (width - 1)))
 
+  -- Done cells are full blocks; the rest is the track, a dark background. The cell at the
+  -- tip draws its eighth block on that same background, so it joins both sides seamlessly.
   cell index
-    | index < full = paint (Just (colourAt index)) "█"
-    | index == full && partial > 0 = paint (Just (colourAt index)) (eighth partial)
-    | otherwise = paint (Just grey) "░"
+    | index < full = { rgb: colourAt index, glyph: "█" }
+    | index == full && partial > 0 = { rgb: colourAt index <> ";48;2;" <> track, glyph: eighth partial }
+    | otherwise = { rgb: "0;0;0;48;2;" <> track, glyph: " " }
 
   colourAt index = shade (Int.toNumber index / Int.toNumber (width - 1))
 
+  -- A colour code only where the colour changes, one reset at the end: the track and the
+  -- counts cost no escape codes per cell.
+  painted cells
+    | colour = (foldl paintCell { text: "", current: "" } cells).text <> "\x1b[0m"
+    | otherwise = joinWith "" (map (\{ glyph } -> if glyph == " " then "░" else glyph) cells)
 
-  paint = case _ of
-    Just rgb | colour -> \text -> "\x1b[38;2;" <> rgb <> "m" <> text <> "\x1b[0m"
-    _ -> identity
+  paintCell so { rgb, glyph }
+    | rgb == so.current = so { text = so.text <> glyph }
+    | otherwise = { text: so.text <> "\x1b[0;38;2;" <> rgb <> "m" <> glyph, current: rgb }
+
+-- | Synchronized output (mode 2026): terminals that know it show a frame only once it is
+-- | complete; the others ignore it.
+beginFrame :: String
+beginFrame = "\x1b[?2026h"
+
+endFrame :: String
+endFrame = "\x1b[?2026l"
 
 -- | A block filled from the left by so many eighths, 1 to 7.
 eighth :: Int -> String
@@ -163,8 +181,9 @@ rgbOf lightness chroma hue = channel red <> ";" <> channel green <> ";" <> chann
 accent :: String
 accent = shade 1.0
 
-grey :: String
-grey = "96;96;96"
+-- | The track the bar runs on: a dark, faintly green grey.
+track :: String
+track = rgbOf 0.30 0.02 160.0
 
 
 frameOf :: Int -> String
@@ -178,12 +197,12 @@ frameOf frame = case Array.index frames (frame `mod` Array.length frames) of
 padLeft :: Int -> String -> String
 padLeft n text = joinWith "" (Array.replicate (n - CodeUnits.length text) " ") <> text
 
--- | The terminal's width in columns, from `stty size`; 80 where that can't tell.
+-- | The terminal's width in columns, from `stty size`; 80 where that can't tell or says 0.
 terminalColumns :: IO Int
 terminalColumns = do
   result <- run (command (Program "sh") [ Arg "-c", Arg "stty size < /dev/tty" ]) # liftEffect
   pure case result of
-    Right output | Just columns <- Array.last (String.split (Pattern " ") (String.trim output.stdout)) >>= Int.fromString -> columns
+    Right output | Just columns <- Array.last (String.split (Pattern " ") (String.trim output.stdout)) >>= Int.fromString, columns >= 20 -> columns
     _ -> 80
 
 -- | Whether a progress line can be shown: output goes to a terminal.
