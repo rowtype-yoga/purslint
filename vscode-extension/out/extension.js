@@ -35,6 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.activate = activate;
 exports.deactivate = deactivate;
+const fs = __importStar(require("fs"));
+const path = __importStar(require("path"));
 const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
 let client;
@@ -43,10 +45,9 @@ function activate(context) {
     if (!config.get("enable", true)) {
         return;
     }
-    let serverPath = config.get("serverPath", "");
-    if (!serverPath) {
-        serverPath = "/Users/mark/Developer/purslint/dist/purslint-lsp.js";
-    }
+    const serverPath = config.get("serverPath", "") ||
+        projectServer() ||
+        context.asAbsolutePath(path.join("server", "purslint-lsp.mjs"));
     const serverOptions = {
         run: {
             module: serverPath,
@@ -65,6 +66,12 @@ function activate(context) {
     };
     client = new node_1.LanguageClient("purslint", "Purslint", serverOptions, clientOptions);
     client.start();
+}
+// The purslint the project installed, so the editor agrees with its lint script.
+function projectServer() {
+    return (vscode.workspace.workspaceFolders ?? [])
+        .map((folder) => path.join(folder.uri.fsPath, "node_modules", "purslint", "dist", "purslint-lsp.js"))
+        .find((candidate) => fs.existsSync(candidate));
 }
 function deactivate() {
     if (!client) {

@@ -24,6 +24,17 @@ suite('Purslint Extension Test Suite', () => {
     assert.ok(ext.isActive);
   });
 
+  test('Bundled server reports lint warnings', async () => {
+    const uri = vscode.Uri.file(path.join(__dirname, '../../../test-workspace/Test.purs'));
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+
+    const purslintWarnings = await waitFor(() =>
+      vscode.languages.getDiagnostics(uri).filter(d => d.source === 'purslint' || d.message.includes('identity'))
+    );
+
+    assert.ok(purslintWarnings.length > 0, 'expected purslint diagnostics for Test.purs');
+  });
+
   test('Should provide code actions', async () => {
     const ext = vscode.extensions.getExtension('RowtypeYoga.purslint');
     if (!ext?.isActive) {
@@ -52,3 +63,15 @@ suite('Purslint Extension Test Suite', () => {
     assert.ok(Array.isArray(codeActions) || codeActions === undefined, 'Should return array or undefined');
   });
 });
+
+async function waitFor<T>(found: () => T[], timeoutMs = 20000): Promise<T[]> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = found();
+    if (result.length > 0) {
+      return result;
+    }
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  return found();
+}

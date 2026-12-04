@@ -1,6 +1,6 @@
 {
   "name": "purslint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A linter for PureScript",
   "type": "module",
   "bin": {
@@ -35,7 +35,8 @@
     "url": "https://github.com/rowtype-yoga/purslint/issues"
   },
   "files": [
-    "bin",
+    "bin/purslint.js",
+    "bin/purslint-lsp.js",
     "dist",
     "README.md",
     "package.json"
