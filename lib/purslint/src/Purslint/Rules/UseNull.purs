@@ -68,7 +68,9 @@ useNullRule = mkVisitorRule (RuleId "UseNull") visitor
   getLengthArg :: ImportInfo -> Expr Void -> Maybe String
   getLengthArg imports (ExprApp fnExpr args) =
     case fnExpr of
-      ExprIdent (QualifiedName { name: Ident name }) | name == "length" && hasValue imports "length" ->
+      -- Only an unqualified `length` from the Prelude's modules: `String.length` or `Map.size`
+      -- have a `null` of their own, not Foldable's.
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) | name == "length" && hasValue imports "length" ->
         case NEA.toArray args of
           [AppTerm xExpr] -> Just (printExpr xExpr)
           _ -> Nothing

@@ -545,8 +545,23 @@ etaReduceDeclTests =
       (printExpr' "f { size : 1, label : x } [ ] {}" == "f { size: 1, label: x } [] {}")
       "records print as { size: 1 }"
   , assertFix "RedundantDo: a body below do stays where it is" [ redundantDoRule ]
-      (withPrelude "story = component \"Story\" \\props -> React.do\n  pure $ provider {}\n    [ div {} ]")
+      (withPrelude "story = component \"Story\" \\props -> do\n  pure $ provider {}\n    [ div {} ]")
       (withPrelude "story = component \"Story\" \\props ->\n  pure $ provider {}\n    [ div {} ]")
+  , assertWarningCount "RedundantDo: a qualified do names its monad on purpose" [ redundantDoRule ]
+      (withPrelude "story = component \"Story\" \\props -> React.do\n  pure $ provider {}")
+      0
+  , assertWarningCount "UseNull: String.length is not Foldable's length" [ useNullRule ]
+      (withPrelude "import Data.String as String\n\nf s = String.length s == 0")
+      0
+  , assertFix "WhenNot: a multi-line action keeps its statements apart" [ whenNotRule ]
+      (withPrelude "f held a b = when (not held) do\n  write a\n  write b")
+      (withPrelude "f held a b = unless held do\n  write a\n  write b")
+  , assertWarningCount "RedundantDo: a do that groups an argument stays" [ redundantDoRule ]
+      (withPrelude "f held = unless held do\n  liftEffect do\n    write a\n    write b")
+      0
+  , assertFix "RedundantDo: a comment above the body stays above it" [ redundantDoRule ]
+      (withPrelude "f m = case m of\n  Nothing -> do\n    -- not found\n    pure 0\n  Just x -> pure x")
+      (withPrelude "f m = case m of\n  Nothing ->\n    -- not found\n    pure 0\n  Just x -> pure x")
   , assertWarningCount "EtaReduceDecl: no fire on foo x = x" [ etaReduceDeclRule ]
       (withPrelude "foo x = x")
       0

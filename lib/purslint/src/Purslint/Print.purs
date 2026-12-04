@@ -3,6 +3,7 @@ module Purslint.Print where
 import Prelude
 import Prim hiding (Type)
 
+import Data.Array as Array
 import Data.Foldable (foldl, foldMap)
 import Data.Maybe (Maybe(..))
 import Data.String as String
@@ -14,11 +15,30 @@ import PureScript.CST.Range (tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Types (Binder, Expr, SourceToken, Token(..), Type)
 
--- | Print an expression back to source code with tidy-style formatting
+-- | Print an expression back to source code with tidy-style formatting. One that spans
+-- | several lines keeps its line breaks and indentation as written: joined onto one line, the
+-- | statements of a `do` block or the branches of a `case` would run into each other and
+-- | mean something else.
 printExpr :: Expr Void -> String
 printExpr expr = do
   let tokens = TokenList.toArray (tokensOf expr)
-  printTokens tokens
+  if spansLines tokens then printAsWritten tokens else printTokens tokens
+
+spansLines :: Array SourceToken -> Boolean
+spansLines tokens = case Array.head tokens, Array.last tokens of
+  Just first, Just last -> first.range.start.line /= last.range.end.line
+  _, _ -> false
+
+-- | The tokens with the whitespace between them as in the source, without the comments
+-- | before the first token or after the last, which lie outside the expression.
+printAsWritten :: Array SourceToken -> String
+printAsWritten tokens = String.trim (foldMap printSourceToken (Array.mapWithIndex bare tokens))
+  where
+  lastIndex = Array.length tokens - 1
+  bare index token = token
+    { leadingComments = if index == 0 then [] else token.leadingComments
+    , trailingComments = if index == lastIndex then [] else token.trailingComments
+    }
 
 -- | Print an expression preserving original whitespace/newlines
 printExprMultiline :: Expr Void -> String

@@ -5,8 +5,7 @@ import Prelude
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Purslint.Imports (ImportInfo, hasValue)
-import Purslint.Print (printExpr)
-import Purslint.Layout (printArgument)
+import Purslint.Layout (printArgument, printNodeAsIs)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -31,7 +30,9 @@ whenNotRule = mkVisitorRule (RuleId "WhenNot") visitor
               Just x ->
                 let
                   xText = printArgument x
-                  action = printExpr actionArg
+                  -- The action was an argument already and stays one: as written, its
+                  -- lines where they were.
+                  action = printNodeAsIs actionArg
                 in
                   [ LintWarning
                       { ruleId: RuleId "WhenNot"

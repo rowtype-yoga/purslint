@@ -16,9 +16,9 @@ import PureScript.CST.Errors (printParseError)
 import PureScript.CST.Range (tokensOf)
 import PureScript.CST.Range.TokenList as TokenList
 import PureScript.CST.Types (ImportDecl(..), Module(..), ModuleHeader(..), ModuleName(..), Name(..), SourcePos, SourceToken)
-import Purslint.Fix (applyAllFixes)
+import Purslint.Fix (applyAllFixes, extractRange)
 import Purslint.Imports (getImportInfo, ImportInfo)
-import Purslint.Precedence (needsParens, shapeOf)
+import Purslint.Precedence (Shape(..), needsParens, shapeOf)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor)
 import PureScript.CST.Traversal (foldMapModule)
 import Purslint.Types (LintResult(..), LintWarning(..), ReplacementText(..), SourceCode(..), Suggestion(..))
@@ -29,7 +29,7 @@ import Unsafe.Coerce (unsafeCoerce)
 runRules :: Array Rule -> SourceCode -> Either String LintResult
 runRules rules (SourceCode source) =
   case parseModule source of
-    ParseSucceeded m -> Right $ keepPrecedence (defer \_ -> TokenList.toArray (tokensOf m)) (runOnModule rules (toVoidModule m))
+    ParseSucceeded m -> Right $ keepPrecedence source (defer \_ -> TokenList.toArray (tokensOf m)) (runOnModule rules (toVoidModule m))
     ParseSucceededWithErrors _ errors -> Left $ describeParseError (NEA.head errors)
     ParseFailed error -> Left $ describeParseError error
   where
@@ -102,16 +102,22 @@ runOnModule rules mod =
 
 -- | A replacement goes in parentheses where its shape needs them, between the tokens around
 -- | the code it replaces: `f x` replaced by `a + b` inside `2 * f x` becomes `2 * (a + b)`,
--- | and a lambda ending a call, replaced by `const y`, becomes `f (const y)`.
-keepPrecedence :: Lazy (Array SourceToken) -> LintResult -> LintResult
-keepPrecedence tokens (LintResult result) = LintResult result { warnings = map protect result.warnings }
+-- | and a lambda ending a call, replaced by `const y`, becomes `f (const y)`. A replacement
+-- | of the same shape as the code it replaces, or an atom, fits where that code stood.
+keepPrecedence :: String -> Lazy (Array SourceToken) -> LintResult -> LintResult
+keepPrecedence source tokens (LintResult result) = LintResult result { warnings = map protect result.warnings }
   where
   protect (LintWarning warning) = case warning.suggestion of
     Just (Suggestion suggestion)
       | ParseSucceeded replacement <- parseExpr (un ReplacementText suggestion.replacement)
+      , not (fitsWhere warning.range (shapeOf replacement))
       , needsParens (surroundings warning.range) warning.range (shapeOf replacement) ->
           LintWarning warning { suggestion = Just (Suggestion suggestion { replacement = ReplacementText ("(" <> un ReplacementText suggestion.replacement <> ")") }) }
     _ -> LintWarning warning
+
+  fitsWhere range shape = shape == Atom || case parseExpr (extractRange source range) of
+    ParseSucceeded original -> shapeOf original == shape
+    _ -> false
 
   surroundings range =
     { before: tokenBefore tokens range.start
