@@ -44,17 +44,21 @@ main = launchAff_ $ App.run
   -- At most one goroutine per core, each taking the next file when done: a goroutine per
   -- file would hold every file's work in memory at once. Results come back in file order.
   -- A run that takes longer than 200 ms shows its progress in the terminal.
-  concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
+  concurrently :: (String -> Effect App.FileReport) -> Array String -> Aff (Array App.FileReport)
   concurrently check files = toAff do
-    checked <- newIORef 0
+    checked <- newIORef { files: 0, warnings: 0 }
     progress <- Progress.start (Array.length files) checked
     -- With a progress line, one core stays free to draw it smoothly.
     cores <- getNumCapabilities
     showing <- Progress.inTerminal
     let workers = if showing then max 1 (cores - 1) else cores
-    results <- pooledMapConcurrentlyN workers (\file -> IO.IO (check file) <* atomicModifyIORef checked (\n -> (n + 1) /\ unit)) files
+    results <- pooledMapConcurrentlyN workers (IO.IO <<< check >=> counted checked) files
     Progress.stop progress
     pure results
+
+  counted checked report = do
+    atomicModifyIORef checked (\so -> { files: so.files + 1, warnings: so.warnings + report.warnings } /\ unit)
+    pure report
 
   isDirectory path = either (const false) OS.isDir <$> OS.stat (FilePath path)
 

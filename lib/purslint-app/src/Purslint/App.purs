@@ -1,4 +1,4 @@
-module Purslint.App (Platform, run, availableRules) where
+module Purslint.App (Platform, FileReport, run, availableRules) where
 
 import Prelude
 
@@ -282,7 +282,7 @@ type Platform =
   , writeTextFile :: String -> String -> Effect Unit
   , listDirectory :: String -> Effect (Array String)
   , isDirectory :: String -> Effect Boolean
-  , concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
+  , concurrently :: (String -> Effect FileReport) -> Array String -> Aff (Array FileReport)
   }
 
 run :: Platform -> Aff Unit
