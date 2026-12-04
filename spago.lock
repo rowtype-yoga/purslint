@@ -421,9 +421,11 @@
         "core": {
           "dependencies": [
             "aff",
+            "arrays",
             "effect",
             "either",
             "exceptions",
+            "foldable-traversable",
             "go-io",
             "go-os",
             "newtype",
