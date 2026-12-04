@@ -1165,6 +1165,15 @@ hlintRuleTests =
   , assertSuggestion "UseMaybe: a body that isn't a plain call becomes a lambda" [ useMaybeRule ]
       (withPrelude "y = case m of\n  Nothing -> 0\n  Just v -> v + 1")
       "maybe 0 (\\v -> v + 1) m"
+  , assertWarningCount "UseMaybe: a case whose lambda would make a long line stays a case" [ useMaybeRule ]
+      (withPrelude "y = case find (\\dive -> dive.start > limit) dives of\n  Just dive -> span { endT = dive.startT, toCam = dive.fromCam }\n  Nothing -> span")
+      0
+  , assertSuggestion "UseMaybe: Just y -> y is fromMaybe" [ useMaybeRule ]
+      (withPrelude "y = case last xs of\n  Just l -> l\n  Nothing -> 0")
+      "fromMaybe 0 (last xs)"
+  , assertSuggestion "UseMaybe: case _ of is the function itself" [ useMaybeRule ]
+      (withPrelude "y = map (case _ of\n  Just v -> show v\n  Nothing -> \"none\") xs")
+      "maybe \"none\" show"
   , assertWarningCount "UseMaybe: a default that is work stays a case" [ useMaybeRule ]
       (withPrelude "y = case m of\n  Just v -> v\n  Nothing -> expensive 1")
       0

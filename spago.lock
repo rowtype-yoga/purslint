@@ -277,15 +277,21 @@
           "dependencies": [
             "aff",
             "arrays",
+            "datetime",
             "effect",
             "either",
             "exceptions",
             "foldable-traversable",
             "go-io",
             "go-os",
+            "integers",
+            "maybe",
             "newtype",
+            "now",
             "prelude",
-            "purslint-app"
+            "purslint-app",
+            "strings",
+            "tuples"
           ],
           "build_plan": [
             "aff",
@@ -332,6 +338,7 @@
             "node-process",
             "node-streams",
             "nonempty",
+            "now",
             "nullable",
             "numbers",
             "open-memoize",

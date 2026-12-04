@@ -9,6 +9,7 @@ import Data.Foldable (for_, sum, traverse_)
 import Data.Traversable (traverse)
 import Data.Maybe (Maybe(..))
 import Data.Newtype (unwrap)
+import Data.String (Pattern(..), joinWith, split)
 import Data.String.CodeUnits as String
 import Data.Tuple.Nested ((/\))
 import Effect (Effect)
@@ -292,48 +293,61 @@ run platform = do
     if cli.listRules then listRules # liftEffect
     else if cli.initConfig then initConfig platform # liftEffect
     else if Array.null cli.paths then showUsage # liftEffect
-    else if cli.fix then void $ checkFiles fixFile cli.paths
+    else if cli.fix then do
+      reports <- checkFiles fixFile cli.paths
+      let fixed = Array.length (Array.filter _.changed reports)
+      log (if fixed == 0 then "Nothing to fix in " <> files (Array.length reports) else "Fixed " <> show fixed <> " of " <> files (Array.length reports)) # liftEffect
     else do
-      totalWarnings <- checkFiles lintFile cli.paths
-      when (totalWarnings > 0) (failWithTotal totalWarnings # liftEffect)
+      reports <- checkFiles lintFile cli.paths
+      let totalWarnings = sum (_.warnings <$> reports)
+      if totalWarnings > 0 then failWithTotal totalWarnings # liftEffect
+      else log ("No problems in " <> files (Array.length reports)) # liftEffect
   where
+  files count = show count <> if count == 1 then " file" else " files"
+
   failWithTotal totalWarnings = do
     log ""
     log ("Total: " <> show totalWarnings <> " warning" <> if totalWarnings == 1 then "" else "s")
     platform.exit 1
 
   checkFiles check paths = do
+    missing <- Array.filterA (map not <<< platform.fileExists) paths # liftEffect
+    unless (Array.null missing) do
+      for_ missing (\path -> log ("purslint: " <> path <> ": no such file or directory")) # liftEffect
+      platform.exit 2 # liftEffect
     rules <- enabledRules platform # liftEffect
     files <- Array.concat <$> traverse (pursFilesAt platform) paths # liftEffect
     reports <- platform.concurrently (check platform rules) files
     for_ reports (traverse_ log <<< _.messages) # liftEffect
-    pure (sum (_.warnings <$> reports))
+    pure reports
 
--- | What checking one file found: the lines to print for it and how many warnings it had.
-type FileReport = { messages :: Array String, warnings :: Int }
+-- | What checking one file found: the lines to print for it, how many warnings it had, and
+-- | whether `--fix` changed it.
+type FileReport = { messages :: Array String, warnings :: Int, changed :: Boolean }
 
 lintFile :: Platform -> Array Rule -> String -> Effect FileReport
 lintFile platform rules filePath = do
   content <- platform.readTextFile filePath
   pure case runRules rules (SourceCode content) of
-    Left err -> { messages: [ filePath <> ": " <> err ], warnings: 0 }
+    Left err -> { messages: [ filePath <> ": " <> err ], warnings: 0, changed: false }
     Right (LintResult result) ->
       { messages: formatWarning filePath <$> result.warnings
       , warnings: Array.length result.warnings
+      , changed: false
       }
 
 fixFile :: Platform -> Array Rule -> String -> Effect FileReport
 fixFile platform rules filePath = do
   content <- platform.readTextFile filePath
   case runRules rules (SourceCode content) of
-    Left err -> pure { messages: [ filePath <> ": " <> err ], warnings: 0 }
+    Left err -> pure { messages: [ filePath <> ": " <> err ], warnings: 0, changed: false }
     Right (LintResult r) -> do
       let fixedContent = fixSource rules content
       let warnings = Array.length r.warnings
-      if fixedContent == content then pure { messages: [], warnings }
+      if fixedContent == content then pure { messages: [], warnings, changed: false }
       else do
         platform.writeTextFile filePath fixedContent
-        pure { messages: [ filePath <> ": fixed " <> show warnings <> " issue(s)" ], warnings }
+        pure { messages: [ filePath <> ": fixed " <> show warnings <> " issue(s)" ], warnings, changed: true }
 
 enabledRules :: Platform -> Effect (Array Rule)
 enabledRules platform = do
@@ -382,7 +396,21 @@ formatWarning filePath (LintWarning w) =
   where
   replacement = case w.suggestion of
     Nothing -> ""
-    Just (Suggestion s) -> "\n  Replace with: " <> unwrap s.replacement
+    Just (Suggestion s) -> "\n" <> label <> aligned (unwrap s.replacement)
+
+  label = "  Replace with: "
+
+  -- A replacement's later lines are indented for where it goes in the file; here they
+  -- line up under its first line instead.
+  aligned text = joinWith ("\n" <> indentation (String.length label)) (Array.mapWithIndex dedent (split (Pattern "\n") text))
+
+  dedent index line
+    | index == 0 = line
+    | otherwise = String.drop (min w.range.start.column (leadingSpaces line)) line
+
+  leadingSpaces line = String.length (String.takeWhile (_ == ' ') line)
+
+  indentation n = joinWith "" (Array.replicate n " ")
 
 showUsage :: Effect Unit
 showUsage = for_ usage log

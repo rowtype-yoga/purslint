@@ -2,15 +2,19 @@ module Main.Go where
 
 import Prelude
 
+import Data.Array as Array
 import Data.Either (Either, either)
+import Data.Tuple.Nested ((/\))
 import Data.Newtype (un)
 import Effect (Effect)
 import Effect.Aff (Aff, launchAff_)
 import Effect.Exception (throw)
 import Go.FilePath (FilePath(..))
-import Go.IO (toAff)
-import Go.IO.Async (pooledMapConcurrently)
+import Go.IO (getNumCapabilities, toAff)
+import Go.IO.Async (pooledMapConcurrentlyN)
+import Go.IO.IORef (atomicModifyIORef, newIORef)
 import Go.IO.Internal as IO
+import Main.Progress as Progress
 import Go.OS (Arg(..), ExitCode(..), FSError)
 import Go.OS as OS
 import Purslint.App as App
@@ -39,8 +43,18 @@ main = launchAff_ $ App.run
 
   -- At most one goroutine per core, each taking the next file when done: a goroutine per
   -- file would hold every file's work in memory at once. Results come back in file order.
+  -- A run that takes longer than 200 ms shows its progress in the terminal.
   concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
-  concurrently check files = toAff (pooledMapConcurrently (IO.IO <<< check) files)
+  concurrently check files = toAff do
+    checked <- newIORef 0
+    progress <- Progress.start (Array.length files) checked
+    -- With a progress line, one core stays free to draw it smoothly.
+    cores <- getNumCapabilities
+    showing <- Progress.inTerminal
+    let workers = if showing then max 1 (cores - 1) else cores
+    results <- pooledMapConcurrentlyN workers (\file -> IO.IO (check file) <* atomicModifyIORef checked (\n -> (n + 1) /\ unit)) files
+    Progress.stop progress
+    pure results
 
   isDirectory path = either (const false) OS.isDir <$> OS.stat (FilePath path)
 
