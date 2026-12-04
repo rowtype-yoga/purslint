@@ -1,5 +1,7 @@
 module Test.Main where
 
+import PureScript.CST (RecoveredParserResult(..), parseExpr)
+import Purslint.Print (printExpr)
 import Prelude
 
 import Data.Array as Array
@@ -530,6 +532,21 @@ etaReduceDeclTests =
   , assertWarningCount "EtaReduceDecl: no fire when the parameter is used as a record pun" [ etaReduceDeclRule ]
       (withPrelude "wrap x = f { x } x")
       0
+  , assertFix "EtaReduceDecl: keeps the body's layout, line for line" [ etaReduceDeclRule ]
+      (withPrelude "render config kids = wrap\n  { size: 1, label: \"x\" }\n  config\n  kids")
+      (withPrelude "render config = wrap\n  { size: 1, label: \"x\" }\n  config")
+  , assertWarningCount "EtaReduceDecl: leaves runFn calls whole, as PointFreeRunFn wants" [ etaReduceDeclRule ]
+      (withPrelude "modal props kids = runFn4 createImpl\n  { size: toString }\n  raw\n  props\n  kids")
+      0
+  , assertFix "EtaReduceDecl: keeps a type application" [ etaReduceDeclRule ]
+      (withPrelude "parse x = decode @Int x")
+      (withPrelude "parse = decode @Int")
+  , runTest "Printing: a record field's colon follows its label, empty brackets stay closed"
+      (printExpr' "f { size : 1, label : x } [ ] {}" == "f { size: 1, label: x } [] {}")
+      "records print as { size: 1 }"
+  , assertFix "RedundantDo: a body below do stays where it is" [ redundantDoRule ]
+      (withPrelude "story = component \"Story\" \\props -> React.do\n  pure $ provider {}\n    [ div {} ]")
+      (withPrelude "story = component \"Story\" \\props ->\n  pure $ provider {}\n    [ div {} ]")
   , assertWarningCount "EtaReduceDecl: no fire on foo x = x" [ etaReduceDeclRule ]
       (withPrelude "foo x = x")
       0
@@ -2865,7 +2882,7 @@ goldenTests = traverse identity
   -- UsePatternGuards: should preserve do-let body structure
   , pure $ assertFix "Golden: UsePatternGuards preserves do-let" [ usePatternGuardsRule ]
       (withPrelude "checkExpr expr =\n  case expr of\n    Just mapArgs ->\n      case toArray mapArgs of\n        [ x, y ] -> do\n          let\n            f = show x\n            g = show y\n          [ f, g ]\n        _ -> []\n    _ -> []")
-      (withPrelude "checkExpr expr =\n  case expr of\n    Just mapArgs\n      | [ x, y ] <- toArray mapArgs -> do\n          let\n            f = show x\n            g = show y\n          [ f, g ]\n    _ -> [ ]")
+      (withPrelude "checkExpr expr =\n  case expr of\n    Just mapArgs\n      | [ x, y ] <- toArray mapArgs -> do\n          let\n            f = show x\n            g = show y\n          [ f, g ]\n    _ -> []")
 
   -- UseFoldMap: should preserve multiline formatting in complex body
   , pure $ assertFix "Golden: UseFoldMap preserves multiline body" [ useFoldMapRule ]
@@ -2877,10 +2894,10 @@ goldenTests = traverse identity
       (withPrelude "x = either Left (Right <<< show)")
       (withPrelude "x = map show")
 
-  -- UseConst: \_ -> multiline body -> const (multiline body)
-  , pure $ assertFix "Golden: UseConst preserves multiline body" [ useConstRule ]
+  -- UseConst: \_ -> above a multi-line body stays: it reads better than const ( around it
+  , pure $ assertWarningCount "Golden: UseConst leaves a multi-line body alone" [ useConstRule ]
       (withPrelude "x =\n  foldMap\n    ( \\_ ->\n        [ LintWarning\n            { ruleId: RuleId \"UseEitherMap\"\n            , message: WarningMessage \"either Left (Right <<< f) can be simplified to map f\"\n            }\n        ]\n    )\n    secondArg")
-      (withPrelude "x =\n  foldMap\n    ( const\n        [ LintWarning\n            { ruleId: RuleId \"UseEitherMap\"\n            , message: WarningMessage \"either Left (Right <<< f) can be simplified to map f\"\n            }\n        ]\n    )\n    secondArg")
+      0
 
   -- UseTupleNested: Tuple a b -> a /\ b (value level)
   -- NOTE: Import addition is not yet implemented, but this documents expected behavior
@@ -2949,3 +2966,9 @@ tidySuggestions =
 -- | Run all tidy formatting tests
 runTidyTests :: Effect (Array TestResult)
 runTidyTests = traverse (\t -> assertTidyFormatted ("Tidy: " <> t.name) t.suggestion) tidySuggestions
+
+-- | The expression as purslint prints replacements, or what went wrong parsing it.
+printExpr' :: String -> String
+printExpr' source = case parseExpr source of
+  ParseSucceeded expr -> printExpr expr
+  _ -> "does not parse: " <> source

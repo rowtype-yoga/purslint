@@ -28,6 +28,9 @@ pointFreeRunFnRule = mkVisitorRule (RuleId "PointFreeRunFn") visitor
           [ notice "PointFreeRunFn" Hint ("Apply " <> name <> " to all of its arguments, so the compiler can inline the call") (rangeOf expr) ]
     _ -> []
 
-  runnerArity name = case String.stripPrefix (String.Pattern "runEffectFn") name of
-    Just digits -> Int.fromString digits
-    Nothing -> String.stripPrefix (String.Pattern "runFn") name >>= Int.fromString
+
+-- | How many arguments `runFnN` or `runEffectFnN` passes on: N.
+runnerArity :: String -> Maybe Int
+runnerArity name = case String.stripPrefix (String.Pattern "runEffectFn") name of
+  Just digits -> Int.fromString digits
+  Nothing -> String.stripPrefix (String.Pattern "runFn") name >>= Int.fromString

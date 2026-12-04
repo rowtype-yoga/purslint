@@ -27,17 +27,11 @@ useConstRule = mkVisitorRule (RuleId "UseConst") visitor
       case NEA.toArray lambda.binders of
         -- Only match wildcard binder: \_ -> body
         -- Named unused params like \f -> body are already warned by the compiler
-        [BinderWildcard _] ->
+        -- Only for a one-line body: `\_ ->` above a block reads better than `const (` around it.
+        [BinderWildcard _] | singleLine lambda.body ->
             let
-              -- `const` takes the body as its argument: parenthesised unless atomic, and a
-              -- multi-line body keeps its layout.
-              replacement =
-                if singleLine lambda.body then "const " <> printArgument lambda.body
-                else "const\n" <> power " " bodyCol <> bodyOnItsLine
-              bodyCol = max (rangeOf lambda.body).start.column ((rangeOf expr).start.column + 2)
-              bodyOnItsLine =
-                if printArgument lambda.body == printNodeAt 0 lambda.body then printNodeInPlaceAt bodyCol lambda.body
-                else "(" <> printNodeAt (bodyCol + 1) lambda.body <> ")"
+              -- `const` takes the body as its argument: parenthesised unless atomic.
+              replacement = "const " <> printArgument lambda.body
             in
               [ LintWarning
                   { ruleId: RuleId "UseConst"

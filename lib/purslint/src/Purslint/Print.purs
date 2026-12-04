@@ -42,29 +42,34 @@ printType typ = do
   let tokens = TokenList.toArray (tokensOf typ)
   printTokens tokens
 
--- | Print tokens with tidy-style spacing
+-- | Print tokens with tidy-style spacing. Inside braces a `:` labels a record field and
+-- | sits right after the label: `{ size: 1 }`.
 printTokens :: Array SourceToken -> String
-printTokens tokens = 
-  String.trim $ foldl go { prev: Nothing, result: "" } tokens # _.result
+printTokens tokens = String.trim (foldl go { prev: Nothing, braces: 0, result: "" } tokens).result
   where
-  go :: { prev :: Maybe Token, result :: String } -> SourceToken -> { prev :: Maybe Token, result :: String }
-  go acc tok = 
-    let 
-      t = tok.value
-      printed = printToken t
-      space = needsSpaceBetween acc.prev t
-    in
-      { prev: Just t
-      , result: acc.result <> space <> printed
-      }
+  go acc tok = do
+    let t = tok.value
+    let space = if acc.braces > 0 && isColon t then "" else needsSpaceBetween acc.prev t
+    { prev: Just t, braces: acc.braces + braceChange t, result: acc.result <> space <> printToken t }
+
+  isColon = case _ of
+    TokOperator Nothing ":" -> true
+    _ -> false
+
+  braceChange = case _ of
+    TokLeftBrace -> 1
+    TokRightBrace -> -1
+    _ -> 0
 
 -- | Determine spacing between two tokens (tidy-style)
 needsSpaceBetween :: Maybe Token -> Token -> String
 needsSpaceBetween prev curr = case prev of
   Nothing -> ""
-  Just p -> 
+  Just p ->
+    -- Nothing between empty brackets: [], {}
+    if emptyPair p curr then ""
     -- Space after opening brackets: [ x, { a:
-    if needsSpaceAfter p then " "
+    else if needsSpaceAfter p then " "
     -- Space before closing brackets: x ], a }
     else if needsSpaceBefore curr then " "
     -- No space after certain tokens
@@ -73,6 +78,12 @@ needsSpaceBetween prev curr = case prev of
     else if noSpaceBefore curr then ""
     -- Default: space between tokens
     else " "
+
+emptyPair :: Token -> Token -> Boolean
+emptyPair = case _, _ of
+  TokLeftSquare, TokRightSquare -> true
+  TokLeftBrace, TokRightBrace -> true
+  _, _ -> false
 
 -- | Tokens that need space after them (tidy-style)
 needsSpaceAfter :: Token -> Boolean

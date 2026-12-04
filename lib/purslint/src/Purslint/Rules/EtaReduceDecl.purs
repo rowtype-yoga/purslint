@@ -5,7 +5,8 @@ import Prelude
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Purslint.Print (printExpr)
+import Purslint.Layout (printNodeAsIs)
+import Purslint.Rules.PointFreeRunFn (runnerArity)
 import Purslint.Variables (variablesIn)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
@@ -13,7 +14,8 @@ import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
--- | Rule: foo x = bar x -> foo = bar (top-level eta reduction)
+-- | Rule: foo x = bar x -> foo = bar (top-level eta reduction). Not for a `runFnN` or
+-- | `runEffectFnN` call, which needs all its arguments to be inlined (PointFreeRunFn).
 etaReduceDeclRule :: Rule
 etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
   where
@@ -41,10 +43,12 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
     , Just (AppTerm (ExprIdent (QualifiedName { name: Ident argName }))) <- Array.last argsArr
     , argName == paramName
     , remainingArgs <- Array.dropEnd 1 argsArr
-    , not (Array.elem paramName (variablesIn (withoutLastArgument fn remainingArgs)))
-    , newRhs <-
-        if Array.null remainingArgs then printExpr fn
-        else printExpr fn <> " " <> Array.intercalate " " (map printAppSpine remainingArgs)
+    , reduced <- withoutLastArgument fn remainingArgs
+    , not (Array.elem paramName (variablesIn reduced))
+    , not (leavesRunnerShort fn remainingArgs)
+    -- The rest of the body stays as it was written, line for line: only the parameter and
+    -- the last argument go.
+    , newRhs <- printNodeAsIs reduced
     , fullRange <- { start: (rangeOf lastBinder).start, end: (rangeOf body).end } =
         [ LintWarning
             { ruleId: RuleId "EtaReduceDecl"
@@ -60,9 +64,12 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
         ]
     | otherwise = []
 
-  printAppSpine :: AppSpine Expr Void -> String
-  printAppSpine (AppTerm e) = printExpr e
-  printAppSpine (AppType _ _) = "@_"
+  -- `runFn2 f a b` without `b` would be PointFreeRunFn's partial runner: keep it whole.
+  leavesRunnerShort :: Expr Void -> Array (AppSpine Expr Void) -> Boolean
+  leavesRunnerShort fn remainingArgs = case fn of
+    ExprIdent (QualifiedName { name: Ident name })
+      | Just arity <- runnerArity name -> Array.length remainingArgs < arity + 1
+    _ -> false
 
   -- | The body with its last argument gone: the parameter must not appear in it.
   withoutLastArgument :: Expr Void -> Array (AppSpine Expr Void) -> Expr Void
