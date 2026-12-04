@@ -3,15 +3,23 @@ workspace:
     registry: 71.0.0
   extraPackages:
     go-os:
-      path: ../purescript-golang/packages/go-os
+      git: https://github.com/i-am-the-slime/purescript-go.git
+      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      subdir: packages/go-os
     go-io:
-      path: ../purescript-golang/packages/go-io
+      git: https://github.com/i-am-the-slime/purescript-go.git
+      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      subdir: packages/go-io
     go-bytes:
-      path: ../purescript-golang/packages/go-bytes
+      git: https://github.com/i-am-the-slime/purescript-go.git
+      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      subdir: packages/go-bytes
     golden-test:
-      path: ../purescript-golden-test
+      git: https://github.com/rowtype-yoga/purescript-golden-test.git
+      ref: e52ead198ddd1d89be7a63dc2d8de9581763c8d3
     yoga-json:
-      path: ../purescript-yoga-json
+      git: https://github.com/rowtype-yoga/purescript-yoga-json.git
+      ref: 0581d65eee9f7dc9e39cff149739f9992b9d7dfd
     node-execa:
       git: https://github.com/JordanMartinez/purescript-node-execa.git
       ref: v5.0.0

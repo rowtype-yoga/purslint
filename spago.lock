@@ -1668,16 +1668,23 @@
     },
     "extra_packages": {
       "go-bytes": {
-        "path": "../purescript-golang/packages/go-bytes"
+        "git": "https://github.com/i-am-the-slime/purescript-go.git",
+        "ref": "353775e4356f0146917c3b0ace5a99d489009190",
+        "subdir": "packages/go-bytes"
       },
       "go-io": {
-        "path": "../purescript-golang/packages/go-io"
+        "git": "https://github.com/i-am-the-slime/purescript-go.git",
+        "ref": "353775e4356f0146917c3b0ace5a99d489009190",
+        "subdir": "packages/go-io"
       },
       "go-os": {
-        "path": "../purescript-golang/packages/go-os"
+        "git": "https://github.com/i-am-the-slime/purescript-go.git",
+        "ref": "353775e4356f0146917c3b0ace5a99d489009190",
+        "subdir": "packages/go-os"
       },
       "golden-test": {
-        "path": "../purescript-golden-test"
+        "git": "https://github.com/rowtype-yoga/purescript-golden-test.git",
+        "ref": "e52ead198ddd1d89be7a63dc2d8de9581763c8d3"
       },
       "node-execa": {
         "git": "https://github.com/JordanMartinez/purescript-node-execa.git",
@@ -1724,7 +1731,8 @@
         ]
       },
       "yoga-json": {
-        "path": "../purescript-yoga-json"
+        "git": "https://github.com/rowtype-yoga/purescript-yoga-json.git",
+        "ref": "0581d65eee9f7dc9e39cff149739f9992b9d7dfd"
       }
     }
   },
@@ -2154,16 +2162,20 @@
       ]
     },
     "go-bytes": {
-      "type": "local",
-      "path": "../purescript-golang/packages/go-bytes",
+      "type": "git",
+      "url": "https://github.com/i-am-the-slime/purescript-go.git",
+      "rev": "353775e4356f0146917c3b0ace5a99d489009190",
+      "subdir": "packages/go-bytes",
       "dependencies": [
         "newtype",
         "prelude"
       ]
     },
     "go-io": {
-      "type": "local",
-      "path": "../purescript-golang/packages/go-io",
+      "type": "git",
+      "url": "https://github.com/i-am-the-slime/purescript-go.git",
+      "rev": "353775e4356f0146917c3b0ace5a99d489009190",
+      "subdir": "packages/go-io",
       "dependencies": [
         "aff",
         "arrays",
@@ -2183,8 +2195,10 @@
       ]
     },
     "go-os": {
-      "type": "local",
-      "path": "../purescript-golang/packages/go-os",
+      "type": "git",
+      "url": "https://github.com/i-am-the-slime/purescript-go.git",
+      "rev": "353775e4356f0146917c3b0ace5a99d489009190",
+      "subdir": "packages/go-os",
       "dependencies": [
         "aff",
         "datetime",
@@ -2200,8 +2214,9 @@
       ]
     },
     "golden-test": {
-      "type": "local",
-      "path": "../purescript-golden-test",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-golden-test.git",
+      "rev": "e52ead198ddd1d89be7a63dc2d8de9581763c8d3",
       "dependencies": [
         "aff",
         "effect",
@@ -3071,8 +3086,9 @@
       ]
     },
     "yoga-json": {
-      "type": "local",
-      "path": "../purescript-yoga-json",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-yoga-json.git",
+      "rev": "0581d65eee9f7dc9e39cff149739f9992b9d7dfd",
       "dependencies": [
         "arrays",
         "bifunctors",

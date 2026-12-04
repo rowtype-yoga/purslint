@@ -373,7 +373,7 @@ main = launchAff_ do
           { uri: "file:///test/Clean.purs"
           , languageId: "purescript"
           , version: 1
-          , text: "module Clean where\nimport Prelude\nx :: Int\nx = 42\n"
+          , text: "module Clean (x) where\nimport Prelude\nx :: Int\nx = 42\n"
           }
       }
     mParams <- waitForDiagnostics client "file:///test/Clean.purs"

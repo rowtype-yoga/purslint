@@ -1,0 +1,38 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: npm install -g purescript@0.15.16 purs-tidy
+      - run: bun install
+
+      - name: Unit tests
+        run: bun run test
+
+      - name: Every rule's fixes keep real code parseable and settle
+        run: bun run test:fix-safety
+
+      - name: Every fix keeps the workspace compiling
+        run: bun run test:fix-compiles
+
+      - name: Language server end to end
+        run: |
+          bun run build:lsp
+          bun run bundle:lsp
+          node_modules/.bin/spago test -p test-lsp-e2e
