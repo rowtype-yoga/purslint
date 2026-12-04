@@ -5,7 +5,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-googoo build -p purslint-go
+# Against the published iris-go runtime, not a local checkout IRIS_GO may point to.
+env -u IRIS_GO googoo build -p purslint-go
 module=.spago/go/purslint-go/module
 
 rm -rf native && mkdir native
