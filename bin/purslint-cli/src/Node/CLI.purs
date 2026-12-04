@@ -10,5 +10,5 @@ foreign import userArguments :: Effect (Array String)
 -- | Get current working directory
 foreign import cwd :: Effect String
 
--- | Exit with status code
+-- | Ends with this status code once the output is written out. Call it last.
 foreign import exit :: Int -> Effect Unit

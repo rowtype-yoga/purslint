@@ -1,6 +1,6 @@
 {
   "name": "purslint",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "A linter for PureScript",
   "type": "module",
   "bin": {
@@ -40,7 +40,7 @@
     "bin/purslint.js",
     "bin/purslint-lsp.js",
     "bin/install-native.js",
-    "dist",
+    "dist/purslint-lsp.js",
     "native",
     "README.md",
     "package.json"

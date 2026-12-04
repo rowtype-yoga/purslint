@@ -1,19 +1,24 @@
 #!/usr/bin/env node
-// Runs the native Go build of purslint when one ships for this platform, else the JS one.
+// Starts the native purslint for this platform. After `npm install` on macOS and Linux the
+// binary itself replaces this script (see install-native.js), so this runs only on Windows
+// or where install scripts didn't run.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const extension = process.platform === "win32" ? ".exe" : "";
+const target = `${process.platform}-${process.arch}`;
 const native = fileURLToPath(
-  new URL(`../native/purslint-${process.platform}-${process.arch}${extension}`, import.meta.url),
+  new URL(`../native/purslint-${target}${process.platform === "win32" ? ".exe" : ""}`, import.meta.url),
 );
 
-if (existsSync(native) && !process.env.PURSLINT_JS) {
-  const { status, signal, error } = spawnSync(native, process.argv.slice(2), { stdio: "inherit" });
-  if (error) throw error;
-  if (signal) process.kill(process.pid, signal);
-  process.exit(status ?? 1);
-} else {
-  await import("../dist/purslint.js");
+if (!existsSync(native)) {
+  console.error(
+    `purslint has no binary for ${target}. It ships for darwin-arm64, darwin-x64, linux-x64, linux-arm64 and win32-x64.`,
+  );
+  process.exit(1);
 }
+
+const { status, signal, error } = spawnSync(native, process.argv.slice(2), { stdio: "inherit" });
+if (error) throw error;
+if (signal) process.kill(process.pid, signal);
+process.exit(status ?? 1);

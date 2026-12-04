@@ -36,10 +36,10 @@ jobs:
           for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64.exe; do
             test -f "native/purslint-$target"
           done
-      - name: The native binary lints exactly like the JS one
+      - name: The native binary lints exactly like the reference JS build (not shipped)
         run: |
           native/purslint-linux-x64 lib bin test > native.txt || true
-          PURSLINT_JS=1 node bin/purslint.js lib bin test > js.txt || true
+          node dist/purslint.js lib bin test > js.txt || true
           cmp native.txt js.txt
           rm native.txt js.txt
       - name: Publish through npm trusted publishing (needs npm 11.5 or later)
