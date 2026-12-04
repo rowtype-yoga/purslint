@@ -2,18 +2,14 @@ module Main.Go where
 
 import Prelude
 
-import Data.Array as Array
 import Data.Either (Either, either)
 import Data.Newtype (un)
 import Effect (Effect)
 import Effect.Aff (Aff, launchAff_)
 import Effect.Exception (throw)
-import Data.Foldable (sum)
-import Data.Maybe (Maybe(..))
-import Data.Traversable (traverse)
 import Go.FilePath (FilePath(..))
-import Go.IO (getNumCapabilities, toAff)
-import Go.IO.Async (mapConcurrently)
+import Go.IO (toAff)
+import Go.IO.Async (pooledMapConcurrently)
 import Go.IO.Internal as IO
 import Go.OS (Arg(..), ExitCode(..), FSError)
 import Go.OS as OS
@@ -41,21 +37,10 @@ main = launchAff_ $ App.run
     entries <- OS.readDir (FilePath path) >>= orThrow
     pure (un FilePath <<< OS.entryName <$> entries)
 
-  -- One goroutine per processor, each checking every n-th file in turn: a goroutine per
+  -- At most one goroutine per core, each taking the next file when done: a goroutine per
   -- file would hold every file's work in memory at once. Results come back in file order.
   concurrently :: forall a b. (a -> Effect b) -> Array a -> Aff (Array b)
-  concurrently check files = toAff do
-    workers <- getNumCapabilities
-    results <- mapConcurrently (traverse (IO.IO <<< check)) (dealt workers files)
-    pure (collected results)
-
-  dealt :: forall a. Int -> Array a -> Array (Array a)
-  dealt workers items = Array.range 0 (max 1 workers - 1) # map \worker ->
-    Array.mapMaybe identity (Array.mapWithIndex (\index item -> if index `mod` max 1 workers == worker then Just item else Nothing) items)
-
-  collected :: forall b. Array (Array b) -> Array b
-  collected shares = Array.range 0 (sum (map Array.length shares) - 1) # Array.mapMaybe \index ->
-    Array.index shares (index `mod` Array.length shares) >>= \share -> Array.index share (index / Array.length shares)
+  concurrently check files = toAff (pooledMapConcurrently (IO.IO <<< check) files)
 
   isDirectory path = either (const false) OS.isDir <$> OS.stat (FilePath path)
 

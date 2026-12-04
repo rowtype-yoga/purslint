@@ -4,15 +4,15 @@ workspace:
   extraPackages:
     go-os:
       git: https://github.com/i-am-the-slime/purescript-go.git
-      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      ref: 40367f469b0d89b0ba1389581ba96823257469cf
       subdir: packages/go-os
     go-io:
       git: https://github.com/i-am-the-slime/purescript-go.git
-      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      ref: 40367f469b0d89b0ba1389581ba96823257469cf
       subdir: packages/go-io
     go-bytes:
       git: https://github.com/i-am-the-slime/purescript-go.git
-      ref: 353775e4356f0146917c3b0ace5a99d489009190
+      ref: 40367f469b0d89b0ba1389581ba96823257469cf
       subdir: packages/go-bytes
     golden-test:
       git: https://github.com/rowtype-yoga/purescript-golden-test.git
