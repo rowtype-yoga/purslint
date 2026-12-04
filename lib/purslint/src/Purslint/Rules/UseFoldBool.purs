@@ -45,23 +45,23 @@ useFoldBoolRule = mkVisitorRule (RuleId "UseFoldBool") visitor
     | otherwise = []
 
   isFoldr :: ImportInfo -> Expr Void -> Boolean
-  isFoldr imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isFoldr imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     name == "foldr" && hasValue imports "foldr"
   isFoldr _ _ = false
 
   isFoldl :: ImportInfo -> Expr Void -> Boolean
-  isFoldl imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isFoldl imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     name == "foldl" && hasValue imports "foldl"
   isFoldl _ _ = false
 
   isAndOp :: Expr Void -> Boolean
-  isAndOp (ExprOpName (QualifiedName { name: Operator "&&" })) = true
-  isAndOp (ExprIdent (QualifiedName { name: Ident "conj" })) = true
+  isAndOp (ExprOpName (QualifiedName { module: Nothing, name: Operator "&&" })) = true
+  isAndOp (ExprIdent (QualifiedName { module: Nothing, name: Ident "conj" })) = true
   isAndOp _ = false
 
   isOrOp :: Expr Void -> Boolean
-  isOrOp (ExprOpName (QualifiedName { name: Operator "||" })) = true
-  isOrOp (ExprIdent (QualifiedName { name: Ident "disj" })) = true
+  isOrOp (ExprOpName (QualifiedName { module: Nothing, name: Operator "||" })) = true
+  isOrOp (ExprIdent (QualifiedName { module: Nothing, name: Ident "disj" })) = true
   isOrOp _ = false
 
   isTrue :: Expr Void -> Boolean

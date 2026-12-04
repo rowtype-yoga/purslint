@@ -50,7 +50,7 @@ redundantReverseRule = mkVisitorRule (RuleId "RedundantReverse") visitor
     e -> e
 
   isReverse :: ImportInfo -> Expr Void -> Boolean
-  isReverse imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isReverse imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "reverse" && hasValue imports "reverse"
   isReverse _ _ = false
 

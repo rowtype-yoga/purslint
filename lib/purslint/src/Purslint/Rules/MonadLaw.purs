@@ -29,7 +29,7 @@ monadLawRule = mkVisitorRule (RuleId "MonadLaw") visitor
     -- Match: f =<< pure a
     ExprOp lhs ops ->
       case NEA.toArray ops of
-        [Tuple (QualifiedName { name: Operator op }) rhs] 
+        [Tuple (QualifiedName { module: Nothing, name: Operator op }) rhs] 
           | op == "=<<" && hasOp imports ">>=" -> checkFlippedBind imports expr lhs rhs
         _ -> []
     _ -> []
@@ -71,7 +71,7 @@ monadLawRule = mkVisitorRule (RuleId "MonadLaw") visitor
         else []
 
   isPure :: ImportInfo -> Expr Void -> Boolean
-  isPure imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isPure imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     (name == "pure" && hasValue imports "pure") || (name == "return" && hasValue imports "pure")
   isPure _ _ = false
 

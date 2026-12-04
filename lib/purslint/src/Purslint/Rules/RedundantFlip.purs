@@ -46,7 +46,7 @@ redundantFlipRule = mkVisitorRule (RuleId "RedundantFlip") visitor
     _ -> []
 
   isFlip :: ImportInfo -> Expr Void -> Boolean
-  isFlip imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFlip imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "flip" && hasValue imports "flip"
   isFlip _ _ = false
 

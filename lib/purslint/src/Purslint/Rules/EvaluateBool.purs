@@ -32,7 +32,7 @@ evaluateBoolRule = mkVisitorRule (RuleId "EvaluateBool") visitor
   checkExpr imports expr = case expr of
     ExprOp lhs ops ->
       case NEA.toArray ops of
-        [ Tuple (QualifiedName { name: Operator op }) rhs ]
+        [ Tuple (QualifiedName { module: Nothing, name: Operator op }) rhs ]
           | op == "&&" && hasOp imports "&&" -> checkAnd imports expr lhs rhs
           | op == "||" && hasOp imports "||" -> checkOr imports expr lhs rhs
         _ -> []

@@ -49,12 +49,12 @@ useAnyRule = mkVisitorRule (RuleId "UseAny") visitor
   unwrapParens e = e
 
   isOr :: ImportInfo -> Expr Void -> Boolean
-  isOr imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isOr imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "or" && hasValue imports "or"
   isOr _ _ = false
 
   isMapLike :: ImportInfo -> Expr Void -> Boolean
   isMapLike = case _, _ of
-    imports, (ExprIdent (QualifiedName { name: Ident name })) -> name == "map" && hasValue imports "map"
+    imports, (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) -> name == "map" && hasValue imports "map"
     _, _ -> false
 

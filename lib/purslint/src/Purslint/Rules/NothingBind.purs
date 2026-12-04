@@ -26,7 +26,7 @@ nothingBindRule = mkVisitorRule (RuleId "NothingBind") visitor
     ExprOp lhs ops
       | hasOp imports ">>=" ->
         case NEA.toArray ops of
-          [Tuple (QualifiedName { name: Operator ">>=" }) _rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator ">>=" }) _rhs] ->
             if isNothing (unwrapParens lhs) then
               [ LintWarning
                   { ruleId: RuleId "NothingBind"
@@ -41,7 +41,7 @@ nothingBindRule = mkVisitorRule (RuleId "NothingBind") visitor
                   }
               ]
             else []
-          [Tuple (QualifiedName { name: Operator "=<<" }) rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator "=<<" }) rhs] ->
             if isNothing (unwrapParens rhs) then
               [ LintWarning
                   { ruleId: RuleId "NothingBind"
@@ -64,7 +64,7 @@ nothingBindRule = mkVisitorRule (RuleId "NothingBind") visitor
   unwrapParens e = e
 
   isNothing :: Expr Void -> Boolean
-  isNothing (ExprIdent (QualifiedName { name: Ident "Nothing" })) = true
+  isNothing (ExprIdent (QualifiedName { module: Nothing, name: Ident "Nothing" })) = true
   isNothing (ExprConstructor (QualifiedName { name: Proper "Nothing" })) = true
   isNothing _ = false
 

@@ -57,7 +57,7 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
                  fnPart = if Array.null remainingArgs
                           then wrapIfNeeded fn
                           else "(" <> printExpr fn <> " " <> Array.intercalate " " (map printAppSpine remainingArgs) <> ")"
-               in "foldMap " <> fnPart <> " " <> wrapIfNeeded scrutinee
+               in "foldMap " <> fnPart <> argument " " scrutinee
           -- Body uses var in a more complex way, need a lambda
           _ -> 
             let
@@ -95,9 +95,9 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
                         )
                       in String.joinWith "\n" (Array.cons (indent bodyIndent <> first) reindentedRest)
                 in
-                  "foldMap\n" <> indent parenIndent <> "( \\" <> var <> " ->\n" <> reindented <> "\n" <> indent parenIndent <> ")\n" <> indent parenIndent <> wrapIfNeeded scrutinee
+                  "foldMap\n" <> indent parenIndent <> "( \\" <> var <> " ->\n" <> reindented <> "\n" <> indent parenIndent <> ")" <> argument ("\n" <> indent parenIndent) scrutinee
               else
-                "foldMap (\\" <> var <> " -> " <> printExpr body <> ") " <> wrapIfNeeded scrutinee
+                "foldMap (\\" <> var <> " -> " <> printExpr body <> ")" <> argument " " scrutinee
       in
         [ LintWarning
             { ruleId: RuleId "UseFoldMap"
@@ -129,7 +129,7 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
 
   -- Returns Just true if definitely mempty, Just false if [] (needs Monoid on element), Nothing if not mempty
   isMemptyCase :: Expr Void -> Maybe Boolean
-  isMemptyCase (ExprIdent (QualifiedName { name: Ident "mempty" })) = Just true
+  isMemptyCase (ExprIdent (QualifiedName { module: Nothing, name: Ident "mempty" })) = Just true
   isMemptyCase (ExprString _ "") = Just true  -- "" is mempty for String
   isMemptyCase (ExprArray (Wrapped { value: Nothing })) = Just false  -- [] needs Monoid on element type
   isMemptyCase _ = Nothing
@@ -141,7 +141,7 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
     _ -> Nothing
 
   isVar :: String -> Expr Void -> Boolean
-  isVar name (ExprIdent (QualifiedName { name: Ident n })) = n == name
+  isVar name (ExprIdent (QualifiedName { module: Nothing, name: Ident n })) = n == name
   isVar _ _ = false
 
   unwrapParens :: Expr Void -> Expr Void
@@ -163,3 +163,7 @@ useFoldMapRule = mkVisitorRule (RuleId "UseFoldMap") visitor
     let loop i = if String.take 1 (String.drop i s) == " " then loop (i + 1) else i
     in loop 0
 
+  -- `case _ of` has no scrutinee to pass: the result is the function itself.
+  argument separator scrutinee = case scrutinee of
+    ExprSection _ -> ""
+    _ -> separator <> wrapIfNeeded scrutinee

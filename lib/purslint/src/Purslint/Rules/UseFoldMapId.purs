@@ -65,12 +65,12 @@ useFoldMapIdRule = mkVisitorRule (RuleId "UseFoldMapId") visitor
   unwrapParens e = e
 
   isFoldMap :: ImportInfo -> Expr Void -> Boolean
-  isFoldMap imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFoldMap imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "foldMap" && hasValue imports "foldMap"
   isFoldMap _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "identity" || name == "id") && hasValue imports "identity"
   isIdentity _ _ = false
 

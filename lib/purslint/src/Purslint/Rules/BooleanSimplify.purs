@@ -74,7 +74,8 @@ booleanSimplifyRule = mkVisitorRule (RuleId "BooleanSimplify") visitor
       }
 
   isEqOp :: QualifiedName Operator -> Boolean
-  isEqOp (QualifiedName { name: Operator op }) = op == "=="
+  isEqOp (QualifiedName { module: Nothing, name: Operator op }) = op == "=="
+  isEqOp _ = false
 
   isBoolLit :: Boolean -> Expr Void -> Boolean
   isBoolLit expected (ExprBoolean _ val) = val == expected

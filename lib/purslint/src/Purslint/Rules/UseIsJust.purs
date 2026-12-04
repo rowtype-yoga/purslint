@@ -41,7 +41,7 @@ useIsJustRule = mkVisitorRule (RuleId "UseIsJust") visitor
     _ -> []
 
   isMaybe :: ImportInfo -> Expr Void -> Boolean
-  isMaybe imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMaybe imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "maybe" && hasValue imports "maybe"
   isMaybe _ _ = false
 
@@ -52,7 +52,7 @@ useIsJustRule = mkVisitorRule (RuleId "UseIsJust") visitor
   isConstTrue :: ImportInfo -> Expr Void -> Boolean
   isConstTrue imports (ExprApp fnExpr args) =
     case fnExpr of
-      ExprIdent (QualifiedName { name: Ident name }) | name == "const" && hasValue imports "const" ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) | name == "const" && hasValue imports "const" ->
         case NEA.toArray args of
           [AppTerm trueExpr] -> isTrue trueExpr
           _ -> false

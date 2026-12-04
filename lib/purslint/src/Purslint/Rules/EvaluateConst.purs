@@ -44,7 +44,7 @@ evaluateConstRule = mkVisitorRule (RuleId "EvaluateConst") visitor
     _ -> []
 
   isConst :: ImportInfo -> Expr Void -> Boolean
-  isConst imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isConst imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "const" && hasValue imports "const"
   isConst _ _ = false
 

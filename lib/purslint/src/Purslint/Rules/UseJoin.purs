@@ -63,15 +63,17 @@ useJoinRule = mkVisitorRule (RuleId "UseJoin") visitor
     _ -> []
 
   isBindOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isBindOp imports (QualifiedName { name: Operator op }) = 
+  isBindOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     op == ">>=" && hasOp imports ">>="
+  isBindOp _ _ = false
 
   isBindFlipOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isBindFlipOp imports (QualifiedName { name: Operator op }) = 
+  isBindFlipOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     op == "=<<" && hasOp imports "=<<"
+  isBindFlipOp _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     (name == "identity" && hasValue imports "identity") || (name == "id" && hasValue imports "id")
   isIdentity _ _ = false
 

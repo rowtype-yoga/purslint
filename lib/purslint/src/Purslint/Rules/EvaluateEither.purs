@@ -72,7 +72,7 @@ evaluateEitherRule = mkVisitorRule (RuleId "EvaluateEither") visitor
           Nothing -> []
 
   isEither :: ImportInfo -> Expr Void -> Boolean
-  isEither imports (ExprIdent (QualifiedName { name: Ident "either" })) = 
+  isEither imports (ExprIdent (QualifiedName { module: Nothing, name: Ident "either" })) = 
     hasValue imports "either"
   isEither _ _ = false
 

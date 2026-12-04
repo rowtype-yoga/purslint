@@ -67,12 +67,12 @@ useFindMapRule = mkVisitorRule (RuleId "UseFindMap") visitor
       _ -> []
 
   isHead :: ImportInfo -> Expr Void -> Boolean
-  isHead imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isHead imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "head" && hasValue imports "head"
   isHead _ _ = false
 
   isMapMaybe :: ImportInfo -> Expr Void -> Boolean
-  isMapMaybe imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMapMaybe imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "mapMaybe" && hasValue imports "mapMaybe"
   isMapMaybe _ _ = false
 

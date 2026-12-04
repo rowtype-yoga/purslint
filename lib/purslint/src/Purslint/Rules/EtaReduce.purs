@@ -5,7 +5,9 @@ import Prelude
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
-import Purslint.Print (printExpr)
+import Purslint.Layout (printNodeAsIs)
+import Purslint.Rules.PointFreeRunFn (runnerArity)
+import Purslint.Variables (variablesIn)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
@@ -42,24 +44,19 @@ etaReduceRule = mkVisitorRule (RuleId "EtaReduce") visitor
         -- Check if the last argument is just our parameter
         let argsArr = NEA.toArray args
         case Array.last argsArr of
-          Just (AppTerm (ExprIdent (QualifiedName { name: Ident argName })))
+          Just (AppTerm (ExprIdent (QualifiedName { module: Nothing, name: Ident argName })))
             | argName == paramName
-            , not (fn # mentionsParam paramName)
-            , not ((argsArr # Array.dropEnd 1) # Array.any (checkArg paramName)) -> do
-                -- Can eta reduce
-                let
-                  remainingArgs = Array.dropEnd 1 argsArr
-                  -- If there are remaining args, wrap in parens for safety
-                  fnText =
-                    if Array.null remainingArgs then printExpr fn
-                    else "(" <> printExpr fn <> " " <> Array.intercalate " " (map printAppSpine remainingArgs) <> ")"
+            , reduced <- withoutLastArgument fn (Array.dropEnd 1 argsArr)
+            -- Anywhere in what is left, inside operators, records and lambdas too.
+            , not (Array.elem paramName (variablesIn reduced))
+            , not (leavesRunnerShort fn (Array.dropEnd 1 argsArr)) ->
                 [ LintWarning
                     { ruleId: RuleId "EtaReduce"
                     , message: WarningMessage "Lambda can be eta reduced"
                     , range: rangeOf fullExpr
                     , severity: Hint
                     , suggestion: Just $ Suggestion
-                        { replacement: ReplacementText fnText
+                        { replacement: ReplacementText (printNodeAsIs reduced)
                         , description: SuggestionDescription $ "\\x -> f x can be simplified to f"
                         , requiredImports: []
                         }
@@ -68,23 +65,18 @@ etaReduceRule = mkVisitorRule (RuleId "EtaReduce") visitor
           _ -> []
       _ -> []
 
-  printAppSpine :: AppSpine Expr Void -> String
-  printAppSpine (AppTerm e) = printExpr e
-  printAppSpine (AppType _ _) = "@_"
+  withoutLastArgument :: Expr Void -> Array (AppSpine Expr Void) -> Expr Void
+  withoutLastArgument fn remainingArgs = case NEA.fromArray remainingArgs of
+    Just args -> ExprApp fn args
+    Nothing -> fn
+
+  -- `\x -> runFn2 f a x` without `x` would be PointFreeRunFn's partial runner.
+  leavesRunnerShort :: Expr Void -> Array (AppSpine Expr Void) -> Boolean
+  leavesRunnerShort fn remainingArgs = case fn of
+    ExprIdent (QualifiedName { name: Ident name })
+      | Just arity <- runnerArity name -> Array.length remainingArgs < arity + 1
+    _ -> false
 
   unwrapParens :: Expr Void -> Expr Void
   unwrapParens (ExprParens (Wrapped { value })) = unwrapParens value
   unwrapParens e = e
-
-  -- Check if expression mentions the parameter (crude check)
-  mentionsParam :: String -> Expr Void -> Boolean
-  mentionsParam name (ExprIdent (QualifiedName { name: Ident n })) = n == name
-  mentionsParam name (ExprApp fn args) =
-    (fn # mentionsParam name) || ((NEA.toArray args) # Array.any (checkArg name))
-  mentionsParam name (ExprParens (Wrapped { value })) = value # mentionsParam name
-  mentionsParam _ _ = false
-
-  checkArg :: String -> AppSpine Expr Void -> Boolean
-  checkArg = case _, _ of
-    name, (AppTerm e) -> e # mentionsParam name
-    _, _ -> false

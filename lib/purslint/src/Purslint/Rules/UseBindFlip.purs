@@ -56,11 +56,11 @@ useBindFlipRule = mkVisitorRule (RuleId "UseBindFlip") visitor
 
   isJoin :: ImportInfo -> Expr Void -> Boolean
   isJoin = case _, _ of
-    imports, ExprIdent (QualifiedName { name: Ident name }) -> name == "join" && hasValue imports "join"
+    imports, ExprIdent (QualifiedName { module: Nothing, name: Ident name }) -> name == "join" && hasValue imports "join"
     _, _ -> false
 
   isMap :: ImportInfo -> Expr Void -> Boolean
   isMap = case _, _ of
-    imports, ExprIdent (QualifiedName { name: Ident name }) -> name == "map" && hasValue imports "map"
+    imports, ExprIdent (QualifiedName { module: Nothing, name: Ident name }) -> name == "map" && hasValue imports "map"
     _, _ -> false
 

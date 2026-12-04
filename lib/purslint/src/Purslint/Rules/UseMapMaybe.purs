@@ -67,12 +67,12 @@ useMapMaybeRule = mkVisitorRule (RuleId "UseMapMaybe") visitor
       _ -> []
 
   isCatMaybes :: ImportInfo -> Expr Void -> Boolean
-  isCatMaybes imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isCatMaybes imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "catMaybes" && hasValue imports "catMaybes"
   isCatMaybes _ _ = false
 
   isMap :: ImportInfo -> Expr Void -> Boolean
-  isMap imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMap imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "map" && hasValue imports "map"
   isMap _ _ = false
 

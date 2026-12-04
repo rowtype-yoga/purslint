@@ -77,19 +77,22 @@ mapIdentityRule = mkVisitorRule (RuleId "MapIdentity") visitor
     _ -> []
 
   isMap :: ImportInfo -> QualifiedName Ident -> Boolean
-  isMap imports (QualifiedName { name: Ident name }) =
+  isMap imports (QualifiedName { module: Nothing, name: Ident name }) =
     name == "map" && hasValue imports "map"
+  isMap _ _ = false
 
   isMapOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isMapOp imports (QualifiedName { name: Operator op }) =
+  isMapOp imports (QualifiedName { module: Nothing, name: Operator op }) =
     (op == "<$>" || op == "<$$>") && hasOp imports "<$>"
+  isMapOp _ _ = false
 
   isFlippedMapOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isFlippedMapOp imports (QualifiedName { name: Operator op }) =
+  isFlippedMapOp imports (QualifiedName { module: Nothing, name: Operator op }) =
     (op == "<#>" || op == "<##>") && hasOp imports "<#>"
+  isFlippedMapOp _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "identity" && hasValue imports "identity") || (name == "id" && hasValue imports "id")
   isIdentity _ _ = false
 

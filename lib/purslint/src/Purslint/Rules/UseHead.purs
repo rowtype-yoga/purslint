@@ -2,10 +2,12 @@ module Purslint.Rules.UseHead where
 
 import Prelude
 
+import Purslint.Layout (printArgument)
+
 import Data.Maybe (Maybe(..))
-import Purslint.Imports (ImportInfo, hasValue)
+import Purslint.Imports (ImportInfo, hasOp)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
-import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
+import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..), importing)
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
 import PureScript.CST.Types (Expr(..), IntValue(..), Operator(..), QualifiedName(..), Wrapped(..))
@@ -22,10 +24,10 @@ useHeadRule = mkVisitorRule (RuleId "UseHead") visitor
   checkExpr :: ImportInfo -> Expr Void -> Array LintWarning
   checkExpr imports expr = case expr of
     -- Match: xs !! 0
-    ExprOp _lhs ops
-      | hasValue imports "head" ->
+    -- `!!` from Data.Array or Data.List; `head` comes along with the fix.
+    ExprOp lhs ops | hasOp imports "!!" ->
         case NEA.toArray ops of
-          [Tuple (QualifiedName { name: Operator "!!" }) rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator "!!" }) rhs] ->
             if isZeroLiteral (unwrapParens rhs) then
               [ LintWarning
                   { ruleId: RuleId "UseHead"
@@ -33,9 +35,9 @@ useHeadRule = mkVisitorRule (RuleId "UseHead") visitor
                   , range: rangeOf expr
                   , severity: Hint
                   , suggestion: Just $ Suggestion
-                      { replacement: ReplacementText "head"
+                      { replacement: ReplacementText ("head " <> printArgument lhs)
                       , description: SuggestionDescription "Use head instead of !! 0"
-                        , requiredImports: []
+                        , requiredImports: [ importing "Data.Array" "head" ]
                       }
                   }
               ]

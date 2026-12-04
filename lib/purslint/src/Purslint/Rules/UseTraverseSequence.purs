@@ -54,14 +54,14 @@ useTraverseSequenceRule = mkVisitorRule (RuleId "UseTraverseSequence") visitor
     _ -> []
 
   isSequence :: ImportInfo -> Expr Void -> Boolean
-  isSequence imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isSequence imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "sequence" || name == "sequenceA") && hasValue imports name
   isSequence _ _ = false
 
   getMapArgs :: ImportInfo -> Expr Void -> Maybe { f :: Expr Void, x :: Expr Void }
   getMapArgs imports (ExprApp fnExpr args) =
     case fnExpr of
-      ExprIdent (QualifiedName { name: Ident name }) | name == "map" && hasValue imports "map" ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) | name == "map" && hasValue imports "map" ->
         case NEA.toArray args of
           [AppTerm f, AppTerm x] -> Just { f, x }
           _ -> Nothing

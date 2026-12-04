@@ -55,7 +55,7 @@ redundantGuardRule = mkVisitorRule (RuleId "RedundantGuard") visitor
   unwrapParens e = e
 
   isGuard :: ImportInfo -> Expr Void -> Boolean
-  isGuard imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isGuard imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "guard" && hasValue imports "guard"
   isGuard _ _ = false
 

@@ -48,14 +48,14 @@ useNotElemRule = mkVisitorRule (RuleId "UseNotElem") visitor
     _ -> []
 
   isNot :: ImportInfo -> Expr Void -> Boolean
-  isNot imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isNot imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "not" && hasValue imports "not"
   isNot _ _ = false
 
   getElemArgs :: ImportInfo -> Expr Void -> Maybe { x :: Expr Void, y :: Expr Void }
   getElemArgs imports (ExprApp fnExpr args) =
     case fnExpr of
-      ExprIdent (QualifiedName { name: Ident name }) | name == "elem" && hasValue imports "elem" ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) | name == "elem" && hasValue imports "elem" ->
         case NEA.toArray args of
           [AppTerm x, AppTerm y] -> Just { x, y }
           _ -> Nothing

@@ -80,11 +80,12 @@ functorLawRule = mkVisitorRule (RuleId "FunctorLaw") visitor
   unwrapParens e = e
 
   isMapLike :: ImportInfo -> Expr Void -> Boolean
-  isMapLike imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isMapLike imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     name == "map" && hasValue imports "map"
   isMapLike _ _ = false
 
   isMapOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isMapOp imports (QualifiedName { name: Operator op }) = 
+  isMapOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     op == "<$>" && hasOp imports "<$>"
+  isMapOp _ _ = false
 

@@ -60,12 +60,12 @@ useReplicateRule = mkVisitorRule (RuleId "UseReplicate") visitor
   unwrapParens e = e
 
   isTake :: ImportInfo -> Expr Void -> Boolean
-  isTake imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isTake imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "take" && hasValue imports "take"
   isTake _ _ = false
 
   isRepeat :: ImportInfo -> Expr Void -> Boolean
-  isRepeat imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isRepeat imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "repeat" && hasValue imports "repeat"
   isRepeat _ _ = false
 

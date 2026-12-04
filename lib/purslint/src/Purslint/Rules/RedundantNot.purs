@@ -46,7 +46,7 @@ redundantNotRule = mkVisitorRule (RuleId "RedundantNot") visitor
     _ -> []
 
   isNot :: ImportInfo -> Expr Void -> Boolean
-  isNot imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isNot imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "not" && hasValue imports "not"
   isNot _ _ = false
 

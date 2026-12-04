@@ -67,7 +67,7 @@ useMinMaxRule = mkVisitorRule (RuleId "UseMinMax") visitor
   getComparison :: ImportInfo -> Expr Void -> Maybe { op :: String, left :: Expr Void, right :: Expr Void }
   getComparison imports (ExprOp left ops) =
     case NEA.toArray ops of
-      [Tuple (QualifiedName { name: Operator op }) right] 
+      [Tuple (QualifiedName { module: Nothing, name: Operator op }) right] 
         | (op == ">" || op == ">=" || op == "<" || op == "<=") && hasOp imports op ->
           Just { op, left, right }
       _ -> Nothing

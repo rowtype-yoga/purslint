@@ -5,8 +5,10 @@ import Prelude
 
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
-import Data.Maybe (Maybe(..), isNothing)
+import Data.Foldable (foldMap, foldl)
+import Data.Maybe (Maybe(..), fromMaybe, isNothing)
 import Data.String as String
+import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..), snd)
 import Purslint.Types (RequiredImport)
 import PureScript.CST (RecoveredParserResult(..), parseModule)
@@ -17,9 +19,39 @@ import PureScript.CST.Types (Ident(..), Import(..), ImportDecl(..), Module(..), 
 -- | after the last import. An item counts as visible when its module is imported openly or
 -- | with that item, or when any import already brings in a name like it.
 addMissingImports :: Array RequiredImport -> String -> String
-addMissingImports required source = case importInsertion required source of
-  Just { afterLine, lines } -> insertAfter afterLine lines source
-  Nothing -> source
+addMissingImports required source = do
+  let merged = extendImportLists required source
+  case importInsertion required merged of
+    Just { afterLine, lines } -> insertAfter afterLine lines merged
+    Nothing -> merged
+
+-- | Missing items whose module the source already imports with a one-line list, unaliased,
+-- | join that list: `import Data.Array (filter)` becomes `import Data.Array (filter, head)`
+-- | instead of a second import of the same module, which the compiler warns about.
+extendImportLists :: Array RequiredImport -> String -> String
+extendImportLists required source = case parseModule source of
+  ParseSucceeded (Module { header: ModuleHeader header }) -> do
+    let missing = Array.nub (Array.filter (not <<< visible header.imports) required)
+    let edits = Array.mapMaybe (extension missing) header.imports
+    foldl (\text edit -> insertAt edit.at edit.text text) source (Array.reverse edits)
+  _ -> source
+  where
+  extension missing (ImportDecl decl@{ names: Just (Tuple Nothing (Wrapped { value: Separated { head, tail } })) })
+    | Nothing <- decl.qualified
+    , (rangeOf (ImportDecl decl)).start.line == (rangeOf (ImportDecl decl)).end.line = do
+        let Name { name: ModuleName moduleName } = decl.module
+        let items = Array.mapMaybe _.importItem (Array.filter (\r -> r.moduleName == moduleName && isNothing r.qualifier) missing)
+        let lastItem = fromMaybe head (map snd (Array.last tail))
+        if Array.null items then Nothing
+        else Just { at: (rangeOf lastItem).end, text: foldMap (", " <> _) (Array.nub items) }
+  extension _ _ = Nothing
+
+insertAt :: { line :: Int, column :: Int } -> String -> String -> String
+insertAt { line, column } text source = do
+  let lines = String.split (String.Pattern "\n") source
+  case Array.index lines line of
+    Just current -> String.joinWith "\n" (fromMaybe lines (Array.updateAt line (SCU.take column current <> text <> SCU.drop column current) lines))
+    Nothing -> source
 
 -- | The import lines `addMissingImports` would add, and the line they go after: what an
 -- | editor needs to send the imports as an edit of their own.

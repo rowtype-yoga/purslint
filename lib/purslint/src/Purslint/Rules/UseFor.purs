@@ -36,7 +36,7 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
   checkTraverse :: ImportInfo -> Expr Void -> Expr Void -> Array LintWarning
   checkTraverse imports fullExpr innerExpr =
     case innerExpr of
-      ExprIdent (QualifiedName { name: Ident name })
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name })
         | name == "traverse" && hasValue imports "traverse" ->
           [ LintWarning
               { ruleId: RuleId "UseFor"
@@ -66,7 +66,7 @@ useForRule = mkVisitorRule (RuleId "UseFor") visitor
       _ -> []
 
   isFlip :: ImportInfo -> Expr Void -> Boolean
-  isFlip imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFlip imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "flip" && hasValue imports "flip"
   isFlip _ _ = false
 

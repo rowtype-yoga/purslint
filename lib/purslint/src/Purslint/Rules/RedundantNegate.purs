@@ -55,7 +55,7 @@ redundantNegateRule = mkVisitorRule (RuleId "RedundantNegate") visitor
   unwrapParens e = e
 
   isNegate :: ImportInfo -> Expr Void -> Boolean
-  isNegate imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isNegate imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "negate" && hasValue imports "negate"
   isNegate _ _ = false
 

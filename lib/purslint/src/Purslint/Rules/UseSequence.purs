@@ -47,12 +47,12 @@ useSequenceRule = mkVisitorRule (RuleId "UseSequence") visitor
     _ -> []
 
   isTraverse :: ImportInfo -> Expr Void -> Boolean
-  isTraverse imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isTraverse imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "traverse" && hasValue imports "traverse"
   isTraverse _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "identity" && hasValue imports "identity"
   isIdentity _ _ = false
 

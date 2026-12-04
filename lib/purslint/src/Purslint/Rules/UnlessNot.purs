@@ -72,12 +72,12 @@ unlessNotRule = mkVisitorRule (RuleId "UnlessNot") visitor
   unwrapParens e = e
 
   isUnless :: ImportInfo -> Expr Void -> Boolean
-  isUnless imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isUnless imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "unless" && hasValue imports "unless"
   isUnless _ _ = false
 
   isNot :: ImportInfo -> Expr Void -> Boolean
-  isNot imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isNot imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "not" && hasValue imports "not"
   isNot _ _ = false
 

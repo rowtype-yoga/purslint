@@ -70,11 +70,12 @@ notEqualRule = mkVisitorRule (RuleId "NotEqual") visitor
   getComparisonOp imports ops = 
     let arr = NEA.toArray ops
     in case arr of
-      [Tuple (QualifiedName { name: Operator op }) _] 
+      [Tuple (QualifiedName { module: Nothing, name: Operator op }) _] 
         | op == "==" && hasOp imports "==" -> Just (Tuple "==" "/=")
         | op == "/=" && hasOp imports "/=" -> Just (Tuple "/=" "==")
       _ -> Nothing
 
   isNot :: ImportInfo -> QualifiedName Ident -> Boolean
-  isNot imports (QualifiedName { name: Ident name }) = name == "not" && hasValue imports "not"
+  isNot imports (QualifiedName { module: Nothing, name: Ident name }) = name == "not" && hasValue imports "not"
+  isNot _ _ = false
 

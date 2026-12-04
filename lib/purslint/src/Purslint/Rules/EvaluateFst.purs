@@ -73,12 +73,12 @@ evaluateFstRule = mkVisitorRule (RuleId "EvaluateFst") visitor
   unwrapParens e = e
 
   isFst :: ImportInfo -> Expr Void -> Boolean
-  isFst imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFst imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "fst" && hasValue imports "fst"
   isFst _ _ = false
 
   isSnd :: ImportInfo -> Expr Void -> Boolean
-  isSnd imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isSnd imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "snd" && hasValue imports "snd"
   isSnd _ _ = false
 

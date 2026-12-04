@@ -45,13 +45,14 @@ useVoidRule = mkVisitorRule (RuleId "UseVoid") visitor
     _ -> []
 
   isSeqOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isSeqOp imports (QualifiedName { name: Operator op }) = 
+  isSeqOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     (op == "*>" && hasOp imports "*>") || (op == ">>" && hasOp imports ">>")
+  isSeqOp _ _ = false
 
   isPureUnit :: ImportInfo -> Expr Void -> Boolean
   isPureUnit imports (ExprApp fnExpr args) =
     case fnExpr of
-      ExprIdent (QualifiedName { name: Ident name }) | (name == "pure" && hasValue imports "pure") || (name == "return" && hasValue imports "return") ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) | (name == "pure" && hasValue imports "pure") || (name == "return" && hasValue imports "return") ->
         case NEA.toArray args of
           [AppTerm unitExpr] -> isUnit unitExpr
           _ -> false
@@ -59,6 +60,6 @@ useVoidRule = mkVisitorRule (RuleId "UseVoid") visitor
   isPureUnit _ _ = false
 
   isUnit :: Expr Void -> Boolean
-  isUnit (ExprIdent (QualifiedName { name: Ident name })) = name == "unit"
+  isUnit (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = name == "unit"
   isUnit _ = false
 

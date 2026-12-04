@@ -128,14 +128,17 @@ mapFusionRule = mkVisitorRule (RuleId "MapFusion") visitor
   isMapApp _ _ = false
 
   isMap :: ImportInfo -> QualifiedName Ident -> Boolean
-  isMap imports (QualifiedName { name: Ident name }) = 
+  isMap imports (QualifiedName { module: Nothing, name: Ident name }) = 
     name == "map" && hasValue imports "map"
+  isMap _ _ = false
 
   isMapOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isMapOp imports (QualifiedName { name: Operator op }) = 
+  isMapOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     (op == "<$>" || op == "<$$>") && hasOp imports "<$>"
+  isMapOp _ _ = false
 
   isFlippedMapOp :: ImportInfo -> QualifiedName Operator -> Boolean
-  isFlippedMapOp imports (QualifiedName { name: Operator op }) = 
+  isFlippedMapOp imports (QualifiedName { module: Nothing, name: Operator op }) = 
     (op == "<#>" || op == "<##>") && hasOp imports "<#>"
+  isFlippedMapOp _ _ = false
 

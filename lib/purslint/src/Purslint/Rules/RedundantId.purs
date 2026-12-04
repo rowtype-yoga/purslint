@@ -48,7 +48,7 @@ redundantIdRule = mkVisitorRule (RuleId "RedundantId") visitor
     ExprOp lhs ops
       | hasOp imports "<<<" ->
         case NEA.toArray ops of
-          [Tuple (QualifiedName { name: Operator "<<<" }) rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator "<<<" }) rhs] ->
             if isIdentity imports (unwrapParens rhs) then
               let x = printExpr lhs
               in
@@ -80,7 +80,7 @@ redundantIdRule = mkVisitorRule (RuleId "RedundantId") visitor
                     }
                 ]
             else []
-          [Tuple (QualifiedName { name: Operator ">>>" }) rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator ">>>" }) rhs] ->
             if isIdentity imports (unwrapParens lhs) then
               let x = printExpr rhs
               in
@@ -120,7 +120,7 @@ redundantIdRule = mkVisitorRule (RuleId "RedundantId") visitor
   unwrapParens e = e
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "identity" || name == "id") && hasValue imports "identity"
   isIdentity _ _ = false
 

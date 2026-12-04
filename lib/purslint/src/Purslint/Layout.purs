@@ -156,8 +156,10 @@ printOperand expr = if loose then "(" <> printed expr <> ")" else printed expr
     ExprAdo _ -> true
     _ -> false
 
--- | Single-line code in purslint's usual spacing; multi-line code with its layout kept.
+-- | Single-line code in purslint's usual spacing; multi-line code as written, every later
+-- | line where it was: those columns were right for the context the code stands in, and
+-- | moving them left could carry them out of it.
 printed :: Expr Void -> String
 printed expr
   | (rangeOf expr).start.line == (rangeOf expr).end.line = printExpr expr
-  | otherwise = printNodeAt 0 expr
+  | otherwise = printNodeAsIs expr

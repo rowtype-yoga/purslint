@@ -110,24 +110,29 @@ useTraverseRule = mkVisitorRule (RuleId "UseTraverse") visitor
   isMapLikeApp _ _ = false
 
   isMapLike :: ImportInfo -> QualifiedName Ident -> Boolean
-  isMapLike imports (QualifiedName { name: Ident name }) = 
+  isMapLike imports (QualifiedName { module: Nothing, name: Ident name }) = 
     (name == "map" && hasValue imports "map") || (name == "fmap" && hasValue imports "fmap")
+  isMapLike _ _ = false
 
   hasMapOperator :: ImportInfo -> _ -> Boolean
   hasMapOperator imports ops = NEA.any (isMapOp imports) ops
     where
     isMapOp :: ImportInfo -> Tuple (QualifiedName Operator) (Expr Void) -> Boolean
-    isMapOp imps (Tuple (QualifiedName { name: Operator opName }) _) = 
+    isMapOp imps (Tuple (QualifiedName { module: Nothing, name: Operator opName }) _) = 
       (opName == "<$>" || opName == "<&>") && hasOp imps "<$>"
+    isMapOp _ _ = false
 
   isSequenceA :: ImportInfo -> QualifiedName Ident -> Boolean
-  isSequenceA imports (QualifiedName { name: Ident name }) = 
+  isSequenceA imports (QualifiedName { module: Nothing, name: Ident name }) = 
     (name == "sequenceA" || name == "sequenceA_") && hasValue imports "sequenceA"
+  isSequenceA _ _ = false
 
   isSequence :: ImportInfo -> QualifiedName Ident -> Boolean
-  isSequence imports (QualifiedName { name: Ident name }) = 
+  isSequence imports (QualifiedName { module: Nothing, name: Ident name }) = 
     (name == "sequence" || name == "sequence_") && hasValue imports "sequence"
+  isSequence _ _ = false
 
   getIdentName :: QualifiedName Ident -> String
-  getIdentName (QualifiedName { name: Ident name }) = name
+  getIdentName (QualifiedName { module: Nothing, name: Ident name }) = name
+  getIdentName _ = ""
 

@@ -26,7 +26,7 @@ monoidIdentityRule = mkVisitorRule (RuleId "MonoidIdentity") visitor
     -- Match: mempty <> x or x <> mempty
     ExprOp lhs ops | hasOp imports "<>" ->
       case NEA.toArray ops of
-        [Tuple (QualifiedName { name: Operator op }) rhs] | op == "<>" ->
+        [Tuple (QualifiedName { module: Nothing, name: Operator op }) rhs] | op == "<>" ->
           if isMempty imports lhs then
             let rhsText = printExpr rhs
             in
@@ -62,7 +62,7 @@ monoidIdentityRule = mkVisitorRule (RuleId "MonoidIdentity") visitor
     _ -> []
 
   isMempty :: ImportInfo -> Expr Void -> Boolean
-  isMempty imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMempty imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "mempty" && hasValue imports "mempty"
   isMempty _ _ = false
 

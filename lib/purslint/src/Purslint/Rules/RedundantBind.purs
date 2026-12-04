@@ -26,7 +26,7 @@ redundantBindRule = mkVisitorRule (RuleId "RedundantBind") visitor
     -- Match: x >>= pure or pure >>= f
     ExprOp lhs ops ->
       case NEA.toArray ops of
-        [Tuple (QualifiedName { name: Operator op }) rhs] 
+        [Tuple (QualifiedName { module: Nothing, name: Operator op }) rhs] 
           | op == ">>=" && hasOp imports ">>=" -> checkBindOp imports expr lhs rhs
           | op == "=<<" && hasOp imports ">>=" -> checkBindOp imports expr rhs lhs
         _ -> []
@@ -70,7 +70,7 @@ redundantBindRule = mkVisitorRule (RuleId "RedundantBind") visitor
       Nothing -> []
 
   isPure :: ImportInfo -> Expr Void -> Boolean
-  isPure imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isPure imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     (name == "pure" && hasValue imports "pure") || (name == "return" && hasValue imports "pure")
   isPure _ _ = false
 

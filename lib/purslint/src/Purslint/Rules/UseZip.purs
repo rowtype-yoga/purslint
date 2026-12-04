@@ -85,12 +85,12 @@ useZipRule = mkVisitorRule (RuleId "UseZip") visitor
   unwrapParens e = e
 
   isZipWith :: ImportInfo -> Expr Void -> Boolean
-  isZipWith imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isZipWith imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "zipWith" && hasValue imports "zipWith"
   isZipWith _ _ = false
 
   isTupleCtor :: Expr Void -> Boolean
   isTupleCtor (ExprConstructor (QualifiedName { name: Proper "Tuple" })) = true
-  isTupleCtor (ExprIdent (QualifiedName { name: Ident "Tuple" })) = true
+  isTupleCtor (ExprIdent (QualifiedName { module: Nothing, name: Ident "Tuple" })) = true
   isTupleCtor _ = false
 

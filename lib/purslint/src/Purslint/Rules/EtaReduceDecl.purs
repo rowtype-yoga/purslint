@@ -8,24 +8,30 @@ import Data.Maybe (Maybe(..))
 import Purslint.Layout (printNodeAsIs)
 import Purslint.Rules.PointFreeRunFn (runnerArity)
 import Purslint.Variables (variablesIn)
-import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
+import Purslint.Rule (Rule, RuleContext, mkRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), Expr(..), Guarded(..), Ident(..), Module(..), ModuleBody(..), Name(..), QualifiedName(..), ValueBindingFields, Where(..), Wrapped(..))
 
 -- | Rule: foo x = bar x -> foo = bar (top-level eta reduction). Not for a `runFnN` or
 -- | `runEffectFnN` call, which needs all its arguments to be inlined (PointFreeRunFn).
+-- | Only a function of one clause: dropping the parameter of one clause among several would
+-- | leave them with different numbers of arguments.
 etaReduceDeclRule :: Rule
-etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
+etaReduceDeclRule = mkRule (RuleId "EtaReduceDecl") check
   where
-  visitor :: RuleContext -> RuleVisitor
-  visitor _ctx = defaultMonoidalVisitor { onDecl = checkDecl }
+  check :: RuleContext -> Module Void -> Array LintWarning
+  check _ctx (Module { body: ModuleBody { decls } }) = Array.concatMap checkValueBinding singleClauses
+    where
+    bindings = Array.mapMaybe valueBinding decls
+    singleClauses = Array.filter (\vb -> Array.length (Array.filter (sameName vb) bindings) == 1) bindings
+    sameName a b = nameOf a == nameOf b
+    nameOf vb = case vb.name of
+      Name { name: Ident name } -> name
 
-  checkDecl :: Declaration Void -> Array LintWarning
-  checkDecl decl = case decl of
-    DeclValue vb -> checkValueBinding vb
-    _ -> []
+  valueBinding = case _ of
+    DeclValue vb -> Just vb
+    _ -> Nothing
 
   checkValueBinding :: ValueBindingFields Void -> Array LintWarning
   checkValueBinding vb =
@@ -40,7 +46,7 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
     | Just lastBinder@(BinderVar (Name { name: Ident paramName })) <- Array.last binders
     , ExprApp fn args <- body
     , argsArr <- NEA.toArray args
-    , Just (AppTerm (ExprIdent (QualifiedName { name: Ident argName }))) <- Array.last argsArr
+    , Just (AppTerm (ExprIdent (QualifiedName { module: Nothing, name: Ident argName }))) <- Array.last argsArr
     , argName == paramName
     , remainingArgs <- Array.dropEnd 1 argsArr
     , reduced <- withoutLastArgument fn remainingArgs
@@ -67,7 +73,7 @@ etaReduceDeclRule = mkVisitorRule (RuleId "EtaReduceDecl") visitor
   -- `runFn2 f a b` without `b` would be PointFreeRunFn's partial runner: keep it whole.
   leavesRunnerShort :: Expr Void -> Array (AppSpine Expr Void) -> Boolean
   leavesRunnerShort fn remainingArgs = case fn of
-    ExprIdent (QualifiedName { name: Ident name })
+    ExprIdent (QualifiedName { module: Nothing, name: Ident name })
       | Just arity <- runnerArity name -> Array.length remainingArgs < arity + 1
     _ -> false
 

@@ -60,17 +60,17 @@ useLastReverseRule = mkVisitorRule (RuleId "UseLastReverse") visitor
   unwrapParens e = e
 
   isHead :: ImportInfo -> Expr Void -> Boolean
-  isHead imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isHead imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "head" && hasValue imports "head"
   isHead _ _ = false
 
   isLast :: ImportInfo -> Expr Void -> Boolean
-  isLast imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isLast imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "last" && hasValue imports "last"
   isLast _ _ = false
 
   isReverse :: ImportInfo -> Expr Void -> Boolean
-  isReverse imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isReverse imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "reverse" && hasValue imports "reverse"
   isReverse _ _ = false
 

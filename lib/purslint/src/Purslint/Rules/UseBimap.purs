@@ -188,22 +188,22 @@ useBimapRule = mkVisitorRule (RuleId "UseBimap") visitor
   unwrapParens e = e
 
   isBimap :: ImportInfo -> Expr Void -> Boolean
-  isBimap imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isBimap imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "bimap" && hasValue imports "bimap"
   isBimap _ _ = false
 
   isFirst :: ImportInfo -> Expr Void -> Boolean
-  isFirst imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFirst imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "first" && hasValue imports "first"
   isFirst _ _ = false
 
   isSecond :: ImportInfo -> Expr Void -> Boolean
-  isSecond imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isSecond imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "second" && hasValue imports "second"
   isSecond _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "identity" && hasValue imports "identity") || (name == "id" && hasValue imports "identity")
   isIdentity _ _ = false
 

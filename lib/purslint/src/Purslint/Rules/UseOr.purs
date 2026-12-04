@@ -66,12 +66,12 @@ useOrRule = mkVisitorRule (RuleId "UseOr") visitor
   unwrapParens e = e
 
   isAny :: ImportInfo -> Expr Void -> Boolean
-  isAny imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isAny imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "any" && hasValue imports "any"
   isAny _ _ = false
 
   isIdentity :: ImportInfo -> Expr Void -> Boolean
-  isIdentity imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isIdentity imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     (name == "identity" || name == "id") && hasValue imports "identity"
   isIdentity _ _ = false
 

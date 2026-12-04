@@ -2,6 +2,7 @@ module Purslint.Rules.UseConst where
 
 import Prelude
 
+import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe(..))
 import Data.Monoid (power)
@@ -11,7 +12,7 @@ import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
 import PureScript.CST.Traversal (defaultMonoidalVisitor)
-import PureScript.CST.Types (Binder(..), Expr(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Ident(..), QualifiedName(..), Wrapped(..))
 
 -- | Rule: \_ -> y -> const y
 -- | Only triggers when the binder is a simple unused variable
@@ -28,7 +29,10 @@ useConstRule = mkVisitorRule (RuleId "UseConst") visitor
         -- Only match wildcard binder: \_ -> body
         -- Named unused params like \f -> body are already warned by the compiler
         -- Only for a one-line body: `\_ ->` above a block reads better than `const (` around it.
-        [BinderWildcard _] | singleLine lambda.body ->
+        -- And only for an inert one: PureScript is strict, so `const x` computes `x` at once,
+        -- where `\_ -> x` waits for the call; a body that refers to what is being defined
+        -- (`parts = { hear: \_ -> Feature parts }`) or does real work must keep waiting.
+        [BinderWildcard _] | singleLine lambda.body, inert lambda.body ->
             let
               -- `const` takes the body as its argument: parenthesised unless atomic.
               replacement = "const " <> printArgument lambda.body
@@ -50,3 +54,21 @@ useConstRule = mkVisitorRule (RuleId "UseConst") visitor
 
   singleLine :: Expr Void -> Boolean
   singleLine e = (rangeOf e).start.line == (rangeOf e).end.line
+
+  -- Literals, constructors and a few fixed Prelude values: nothing to compute, nothing that
+  -- could refer back to the definition the lambda sits in.
+  inert :: Expr Void -> Boolean
+  inert = case _ of
+    ExprBoolean _ _ -> true
+    ExprInt _ _ -> true
+    ExprNumber _ _ -> true
+    ExprString _ _ -> true
+    ExprChar _ _ -> true
+    ExprConstructor _ -> true
+    ExprArray (Wrapped { value: Nothing }) -> true
+    ExprRecord (Wrapped { value: Nothing }) -> true
+    ExprParens (Wrapped { value }) -> inert value
+    ExprIdent (QualifiedName { module: Nothing, name: Ident name }) -> Array.elem name [ "unit", "mempty" ]
+    ExprApp (ExprIdent (QualifiedName { module: Nothing, name: Ident "pure" })) args
+      | [ AppTerm argument ] <- NEA.toArray args -> inert argument
+    _ -> false

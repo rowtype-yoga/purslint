@@ -63,5 +63,6 @@ useUnwrapRule = mkVisitorRule (RuleId "UseUnwrap") visitor
   isUnwrap _ = false
 
   isUnwrapIdent :: QualifiedName Ident -> Boolean
-  isUnwrapIdent (QualifiedName { name: Ident name }) = name == "unwrap"
+  isUnwrapIdent (QualifiedName { module: Nothing, name: Ident name }) = name == "unwrap"
+  isUnwrapIdent _ = false
 

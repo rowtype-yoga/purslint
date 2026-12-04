@@ -74,7 +74,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
   unwrapParens e = e
 
   isFindIndex :: ImportInfo -> Expr Void -> Boolean
-  isFindIndex imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFindIndex imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "findIndex" && hasValue imports "findIndex"
   isFindIndex _ _ = false
 
@@ -89,7 +89,7 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
     ExprOp _lhs ops
       | hasOp imports "==" ->
         case NEA.toArray ops of
-          [Tuple (QualifiedName { name: Operator "==" }) _rhs] ->
+          [Tuple (QualifiedName { module: Nothing, name: Operator "==" }) _rhs] ->
             -- This would be `lhs == rhs`, not a section
             -- Sections appear differently
             Nothing
@@ -104,15 +104,15 @@ useElemIndexRule = mkVisitorRule (RuleId "UseElemIndex") visitor
                 ExprOp lhs ops
                   | hasOp imports "==" ->
                     case NEA.toArray ops of
-                      [Tuple (QualifiedName { name: Operator "==" }) rhs] ->
+                      [Tuple (QualifiedName { module: Nothing, name: Operator "==" }) rhs] ->
                         -- Check if lhs is the bound variable
                         case lhs of
-                          ExprIdent (QualifiedName { name: Ident name })
+                          ExprIdent (QualifiedName { module: Nothing, name: Ident name })
                             | name == varName -> Just rhs
                           _ ->
                             -- Check if rhs is the bound variable
                             case rhs of
-                              ExprIdent (QualifiedName { name: Ident name })
+                              ExprIdent (QualifiedName { module: Nothing, name: Ident name })
                                 | name == varName -> Just lhs
                               _ -> Nothing
                       _ -> Nothing

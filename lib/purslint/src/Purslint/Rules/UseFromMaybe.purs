@@ -43,12 +43,12 @@ useFromMaybeRule = mkVisitorRule (RuleId "UseFromMaybe") visitor
     _ -> []
 
   isMaybe :: ImportInfo -> Expr Void -> Boolean
-  isMaybe imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMaybe imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "maybe" && hasValue imports "maybe"
   isMaybe _ _ = false
 
   isId :: ImportInfo -> Expr Void -> Boolean
-  isId imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isId imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "identity" && hasValue imports "identity"
   isId _ _ = false
 

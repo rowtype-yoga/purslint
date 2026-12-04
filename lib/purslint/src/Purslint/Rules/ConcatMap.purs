@@ -66,13 +66,16 @@ concatMapRule = mkVisitorRule (RuleId "ConcatMap") visitor
   isMapApp _ _ = false
 
   isMap :: ImportInfo -> QualifiedName Ident -> Boolean
-  isMap imports (QualifiedName { name: Ident name }) =
+  isMap imports (QualifiedName { module: Nothing, name: Ident name }) =
     name == "map" && hasValue imports "map"
+  isMap _ _ = false
 
   isConcatOrJoin :: ImportInfo -> QualifiedName Ident -> Boolean
-  isConcatOrJoin imports (QualifiedName { name: Ident name }) =
+  isConcatOrJoin imports (QualifiedName { module: Nothing, name: Ident name }) =
     (name == "concat" && hasValue imports "concat") || (name == "join" && hasValue imports "join")
+  isConcatOrJoin _ _ = false
 
   getIdentName :: QualifiedName Ident -> String
-  getIdentName (QualifiedName { name: Ident name }) = name
+  getIdentName (QualifiedName { module: Nothing, name: Ident name }) = name
+  getIdentName _ = ""
 

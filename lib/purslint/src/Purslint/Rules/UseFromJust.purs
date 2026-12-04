@@ -45,7 +45,7 @@ useFromJustRule = mkVisitorRule (RuleId "UseFromJust") visitor
                   ]
               Nothing ->
                 case unwrapParens maybeArg of
-                  ExprIdent (QualifiedName { name: Ident "Nothing" }) ->
+                  ExprIdent (QualifiedName { module: Nothing, name: Ident "Nothing" }) ->
                     let d = printExpr defaultArg
                     in
                       [ LintWarning
@@ -84,7 +84,7 @@ useFromJustRule = mkVisitorRule (RuleId "UseFromJust") visitor
   unwrapParens e = e
 
   isFromMaybe :: ImportInfo -> Expr Void -> Boolean
-  isFromMaybe imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isFromMaybe imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "fromMaybe" && hasValue imports "fromMaybe"
   isFromMaybe _ _ = false
 
@@ -95,7 +95,7 @@ useFromJustRule = mkVisitorRule (RuleId "UseFromJust") visitor
         case NEA.toArray args of
           [AppTerm x] -> Just x
           _ -> Nothing
-      ExprIdent (QualifiedName { name: Ident "Just" }) ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident "Just" }) ->
         case NEA.toArray args of
           [AppTerm x] -> Just x
           _ -> Nothing

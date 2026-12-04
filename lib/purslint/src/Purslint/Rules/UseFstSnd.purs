@@ -27,7 +27,7 @@ useFstSndRule = mkVisitorRule (RuleId "UseFstSnd") visitor
           case getTupleBinderNames binder of
             Just { first, second } ->
               case body of
-                ExprIdent (QualifiedName { name: Ident bodyName }) 
+                ExprIdent (QualifiedName { module: Nothing, name: Ident bodyName }) 
                   | bodyName == first ->
                     [ LintWarning
                         { ruleId: RuleId "UseFstSnd"

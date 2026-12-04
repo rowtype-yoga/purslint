@@ -1,5 +1,6 @@
 module Purslint.Rules.LetToWhere where
 
+import Purslint.Layout (printNodeAt)
 import Prelude
 
 import Data.Array as Array
@@ -49,7 +50,9 @@ letToWhereRule = mkVisitorRule (RuleId "LetToWhere") visitor
         -- Shift amount: how much to adjust indentation
         shiftAmount = targetCol - bodyCol
         
-        bodyText = printTokensPreserveNewlines shiftAmount letIn.body
+        -- At the let's column, its later lines kept right of the first (a case's branches
+        -- must stay right of the case, wherever the `in` had put it).
+        bodyText = printNodeAt targetCol letIn.body
         newBindings = NEA.toArray letIn.bindings # map (printBindingTokens targetCol)
         newBindingsText = String.joinWith ("\n" <> targetIndent) newBindings
         

@@ -26,7 +26,7 @@ alternativeLawRule = mkVisitorRule (RuleId "AlternativeLaw") visitor
   checkExpr imports expr = case expr of
     ExprOp lhs ops ->
       case NEA.toArray ops of
-        [Tuple (QualifiedName { name: Operator op }) rhs] 
+        [Tuple (QualifiedName { module: Nothing, name: Operator op }) rhs] 
           | op == "<|>" && hasOp imports "<|>" -> checkAlt imports expr lhs rhs
         _ -> []
     _ -> []
@@ -64,7 +64,7 @@ alternativeLawRule = mkVisitorRule (RuleId "AlternativeLaw") visitor
     | otherwise = []
 
   isEmpty :: ImportInfo -> Expr Void -> Boolean
-  isEmpty imports (ExprIdent (QualifiedName { name: Ident name })) = 
+  isEmpty imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) = 
     (name == "empty" && hasValue imports "empty") ||
     (name == "mempty" && hasValue imports "mempty")
   isEmpty imports (ExprConstructor (QualifiedName { name: Proper "Nothing" })) = 

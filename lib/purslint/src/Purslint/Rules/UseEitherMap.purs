@@ -79,14 +79,14 @@ useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
   unwrapParens e = e
 
   isEither :: ImportInfo -> Expr Void -> Boolean
-  isEither imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isEither imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "either" && hasValue imports "either"
   isEither _ _ = false
 
   isLeft :: ImportInfo -> Expr Void -> Boolean
   isLeft imports e =
     case unwrapParens e of
-      ExprIdent (QualifiedName { name: Ident name }) ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) ->
         name == "Left" && hasValue imports "Left"
       ExprConstructor (QualifiedName { name: _ }) -> true -- Allow constructor syntax
       _ -> false
@@ -94,7 +94,7 @@ useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
   isRight :: ImportInfo -> Expr Void -> Boolean
   isRight imports e =
     case unwrapParens e of
-      ExprIdent (QualifiedName { name: Ident name }) ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident name }) ->
         name == "Right" && hasValue imports "Right"
       ExprConstructor (QualifiedName { name: _ }) -> true
       _ -> false
@@ -105,9 +105,9 @@ useEitherMapRule = mkVisitorRule (RuleId "UseEitherMap") visitor
     case unwrapParens e of
       ExprOp lhs ops ->
         case NEA.toArray ops of
-          [ Tuple (QualifiedName { name: Operator "<<<" }) rhs ]
+          [ Tuple (QualifiedName { module: Nothing, name: Operator "<<<" }) rhs ]
             | isRight imports lhs -> Just rhs
-          [ Tuple (QualifiedName { name: Operator ">>>" }) rhs ]
+          [ Tuple (QualifiedName { module: Nothing, name: Operator ">>>" }) rhs ]
             | isRight imports rhs -> Just lhs
           _ -> Nothing
       _ -> Nothing

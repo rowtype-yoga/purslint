@@ -80,7 +80,7 @@ useMaybeMapRule = mkVisitorRule (RuleId "UseMaybeMap") visitor
   singleLine e = (rangeOf e).start.line == (rangeOf e).end.line
 
   isMaybe :: ImportInfo -> Expr Void -> Boolean
-  isMaybe imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isMaybe imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "maybe" && hasValue imports "maybe"
   isMaybe _ _ = false
 

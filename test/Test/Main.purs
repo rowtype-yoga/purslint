@@ -562,6 +562,45 @@ etaReduceDeclTests =
   , assertFix "RedundantDo: a comment above the body stays above it" [ redundantDoRule ]
       (withPrelude "f m = case m of\n  Nothing -> do\n    -- not found\n    pure 0\n  Just x -> pure x")
       (withPrelude "f m = case m of\n  Nothing ->\n    -- not found\n    pure 0\n  Just x -> pure x")
+  , assertWarningCount "Qualified names are their own: HP.id is not identity, A.map not map" [ redundantIdRule, mapIdentityRule ]
+      (withPrelude "import Halogen.HTML.Properties as HP\nimport Data.Array as A\n\nx = [ HP.id containerId ]\ny = A.map identity xs")
+      0
+  , assertSuggestion "UseHead: keeps the array" [ useHeadRule ]
+      (withPrelude "x = filter even xs !! 0")
+      "head (filter even xs)"
+  , assertWarningCount "EtaReduceDecl: not one clause of several" [ etaReduceDeclRule ]
+      (withPrelude "exportName \"delete_\" = \"DELETE\"\nexportName m = toUpper m")
+      0
+  , assertSuggestion "UseFoldMap: case _ of is the function itself" [ useFoldMapRule ]
+      (withPrelude "f = map (case _ of\n  Nothing -> []\n  Just m -> [ pips m ]) xs")
+      "foldMap (\\m -> [ pips m ])"
+  , assertFix "LetToWhere: case branches stay right of the case" [ letToWhereRule ]
+      (withPrelude "apply items result =\n  let base = prepare items\n  in case pick result of\n    Just item -> insert base item\n    Nothing -> items")
+      (withPrelude "apply items result =\n  case pick result of\n    Just item -> insert base item\n    Nothing -> items\n  where\n  base = prepare items")
+  , assertWarningCount "UseConst: a body that refers to the definition keeps waiting" [ useConstRule ]
+      (withPrelude "parts = { hear: \\_ -> Feature parts }")
+      0
+  , assertWarningCount "EtaReduce: not when the parameter also appears inside an operator argument" [ etaReduceRule ]
+      (withPrelude "turning by = { act: \\thing -> setAt (wrapped (numberAt thing + by)) thing }")
+      0
+  , assertSuggestion "EtaReduce: keeps a type application" [ etaReduceRule ]
+      (withPrelude "x = map (\\v -> decode @Int v) xs")
+      "decode @Int"
+  , runTest "UseHead: --fix adds head to the module's import list"
+      ( fixSource [ useHeadRule ] "module Test where\n\nimport Prelude\nimport Data.Array (filter, (!!))\n\nx = filter even xs !! 0\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Array (filter, head)\n\nx = head (filter even xs)\n"
+      )
+      "head should be imported"
+  , runTest "--fix drops Maybe(..) when the case over Just and Nothing became maybe"
+      ( fixSource [ useMaybeRule ] "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..), maybe)\n\nf m = case m of\n  Just v -> show v\n  Nothing -> \"none\"\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Maybe (maybe)\n\nf m = maybe \"none\" show m\n"
+      )
+      "Maybe(..) should go"
+  , runTest "--fix keeps Maybe(..) while the module still names Maybe"
+      ( fixSource [ useMaybeRule ] "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..), maybe)\n\nf :: Maybe Int -> String\nf m = case m of\n  Just v -> show v\n  Nothing -> \"none\"\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Maybe (Maybe(..), maybe)\n\nf :: Maybe Int -> String\nf m = maybe \"none\" show m\n"
+      )
+      "Maybe(..) is still used in the signature"
   , assertWarningCount "EtaReduceDecl: no fire on foo x = x" [ etaReduceDeclRule ]
       (withPrelude "foo x = x")
       0
@@ -885,8 +924,11 @@ useConstTests =
       (withoutImports "x = \\_ -> 42")
       0
   , assertFix "UseConst: a lambda that was a last argument gets parentheses" [ useConstRule ]
+      (withPrelude "x = onClick \\_ -> pure unit")
+      (withPrelude "x = onClick (const (pure unit))")
+  , assertWarningCount "UseConst: defer keeps its lambda, or the work would happen at once" [ useConstRule ]
       (withPrelude "x = defer \\_ -> f 1")
-      (withPrelude "x = defer (const (f 1))")
+      0
   ]
 
 -- ============================================================================
@@ -1986,7 +2028,7 @@ useHeadTests =
       "UseHead"
   , assertSuggestion "UseHead: suggests head" [ useHeadRule ]
       (withPrelude "x = xs !! 0")
-      "head"
+      "head xs"
   , assertWarningCount "UseHead: no fire on xs !! 1" [ useHeadRule ]
       (withPrelude "x = xs !! 1")
       0

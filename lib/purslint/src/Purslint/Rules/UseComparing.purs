@@ -58,15 +58,15 @@ useComparingRule = mkVisitorRule (RuleId "UseComparing") visitor
 
   isCompare :: ImportInfo -> Expr Void -> Boolean
   isCompare = case _, _ of
-    imports, ExprIdent (QualifiedName { name: Ident name }) -> name == "compare" && hasValue imports "compare"
+    imports, ExprIdent (QualifiedName { module: Nothing, name: Ident name }) -> name == "compare" && hasValue imports "compare"
     _, _ -> false
 
   extractFunctionCall :: Expr Void -> Maybe { fn :: String, arg :: String }
   extractFunctionCall (ExprApp fnExpr args) =
     case fnExpr, NEA.toArray args of
-      ExprIdent (QualifiedName { name: Ident fn }), [ AppTerm argExpr ] ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident fn }), [ AppTerm argExpr ] ->
         case argExpr of
-          ExprIdent (QualifiedName { name: Ident arg }) -> Just { fn, arg }
+          ExprIdent (QualifiedName { module: Nothing, name: Ident arg }) -> Just { fn, arg }
           _ -> Nothing
       _, _ -> Nothing
   extractFunctionCall _ = Nothing

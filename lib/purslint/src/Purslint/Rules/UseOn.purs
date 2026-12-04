@@ -37,7 +37,7 @@ useOnRule = mkVisitorRule (RuleId "UseOn") visitor
     case body of
       ExprApp fnExpr args ->
         case fnExpr, NEA.toArray args of
-          ExprIdent (QualifiedName { name: Ident f }), [AppTerm gxExpr, AppTerm gyExpr] ->
+          ExprIdent (QualifiedName { module: Nothing, name: Ident f }), [AppTerm gxExpr, AppTerm gyExpr] ->
             case extractFunctionCall (unwrapParens gxExpr), extractFunctionCall (unwrapParens gyExpr) of
               Just { fn: g1, arg: arg1 }, Just { fn: g2, arg: arg2 }
                 | g1 == g2 && arg1 == x && arg2 == y ->
@@ -60,9 +60,9 @@ useOnRule = mkVisitorRule (RuleId "UseOn") visitor
   extractFunctionCall :: Expr Void -> Maybe { fn :: String, arg :: String }
   extractFunctionCall (ExprApp fnExpr args) =
     case fnExpr, NEA.toArray args of
-      ExprIdent (QualifiedName { name: Ident fn }), [AppTerm argExpr] ->
+      ExprIdent (QualifiedName { module: Nothing, name: Ident fn }), [AppTerm argExpr] ->
         case argExpr of
-          ExprIdent (QualifiedName { name: Ident arg }) -> Just { fn, arg }
+          ExprIdent (QualifiedName { module: Nothing, name: Ident arg }) -> Just { fn, arg }
           _ -> Nothing
       _, _ -> Nothing
   extractFunctionCall _ = Nothing

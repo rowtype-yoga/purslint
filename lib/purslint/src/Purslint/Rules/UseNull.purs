@@ -58,7 +58,8 @@ useNullRule = mkVisitorRule (RuleId "UseNull") visitor
       }
 
   isEqOp :: QualifiedName Operator -> Boolean
-  isEqOp (QualifiedName { name: Operator op }) = op == "=="
+  isEqOp (QualifiedName { module: Nothing, name: Operator op }) = op == "=="
+  isEqOp _ = false
 
   isZeroLit :: Expr Void -> Boolean
   isZeroLit (ExprInt _ (SmallInt 0)) = true

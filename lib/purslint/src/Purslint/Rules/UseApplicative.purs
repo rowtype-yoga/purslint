@@ -27,7 +27,7 @@ useApplicativeRule = mkVisitorRule (RuleId "UseApplicative") visitor
       , ExprApp pureExpr args <- unwrapParens lhs
       , isPure imports pureExpr
       , [ AppTerm fExpr ] <- NEA.toArray args
-      , [ Tuple (QualifiedName { name: Operator "<*>" }) xExpr ] <- NEA.toArray ops -> do
+      , [ Tuple (QualifiedName { module: Nothing, name: Operator "<*>" }) xExpr ] <- NEA.toArray ops -> do
           let
             f = printOperand fExpr
             x = printOperand xExpr
@@ -50,7 +50,7 @@ useApplicativeRule = mkVisitorRule (RuleId "UseApplicative") visitor
   unwrapParens e = e
 
   isPure :: ImportInfo -> Expr Void -> Boolean
-  isPure imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isPure imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "pure" && hasValue imports "pure"
   isPure _ _ = false
 

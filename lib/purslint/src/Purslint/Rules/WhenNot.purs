@@ -73,12 +73,12 @@ whenNotRule = mkVisitorRule (RuleId "WhenNot") visitor
   unwrapParens e = e
 
   isWhen :: ImportInfo -> Expr Void -> Boolean
-  isWhen imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isWhen imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "when" && hasValue imports "when"
   isWhen _ _ = false
 
   isNot :: ImportInfo -> Expr Void -> Boolean
-  isNot imports (ExprIdent (QualifiedName { name: Ident name })) =
+  isNot imports (ExprIdent (QualifiedName { module: Nothing, name: Ident name })) =
     name == "not" && hasValue imports "not"
   isNot _ _ = false
 
