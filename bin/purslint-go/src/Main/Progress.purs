@@ -1,7 +1,7 @@
 -- | A progress line for runs long enough to wonder about, from 200 ms on, at 60 frames a
 -- | second, wiped at the end:
 -- |
--- |   ⠹ linting ████████████░░░░░░░░░░░░░░░░░░  41%  43/105 files
+-- |   ⠹ ████████████░░░░░░░░░░░░░░░░░░  41%  43/105 files
 -- |
 -- | The bar shades from purple to pink like Charm's Bubbles, plain under NO_COLOR. Only in a
 -- | terminal: output going to a file or a pipe stays clean. A quick run never waits for it.
@@ -97,7 +97,7 @@ spring target at animation = (go (min 0.25 ((at - animation.at) / 1000.0)) anima
 
 line :: Boolean -> Animation -> Int -> Int -> String
 line colour { frame, position } count total =
-  spinner <> " linting " <> bar <> " " <> percent <> "  " <> show count <> "/" <> show total <> " files"
+  spinner <> " " <> bar <> " " <> percent <> "  " <> show count <> "/" <> show total <> " files"
   where
   shown = max 0.0 (min 1.0 position)
   eighths = Int.floor (shown * Int.toNumber (width * 8))
