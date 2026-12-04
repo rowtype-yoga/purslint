@@ -9,6 +9,8 @@ cd "$root"
 env -u IRIS_GO googoo build -p purslint-go
 module=.spago/go/purslint-go/module
 
+pgo="$root/bin/purslint-go/default.pgo"  # profile of purslint linting a large corpus
+
 rm -rf native && mkdir native
 for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
   platform=${target%-*}
@@ -17,6 +19,6 @@ for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
   goarch=$arch; [ "$arch" = x64 ] && goarch=amd64
   extension=""; [ "$platform" = win32 ] && extension=.exe
   (cd "$module" && GOOS=$goos GOARCH=$goarch CGO_ENABLED=0 \
-    go build -trimpath -ldflags='-s -w' -pgo=../default.pgo -o "$root/native/purslint-$target$extension" .)
+    go build -trimpath -ldflags='-s -w' -pgo=$pgo -o "$root/native/purslint-$target$extension" .)
 done
 ls -la native

@@ -11,8 +11,9 @@ import Data.Newtype (unwrap)
 import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Class.Console (log)
+import Go.OS (ExitCode(..), exit)
 import Purslint.Fix (applyAllFixes)
-import Purslint.Tidy (formatExpr, formatModule)
+import Test.Tidy (formatExpr, formatModule)
 import Purslint.Rules.MapIdentity (mapIdentityRule)
 import Purslint.Rules.MapFusion (mapFusionRule)
 import Purslint.Rules.UseTraverse (useTraverseRule)
@@ -318,6 +319,8 @@ main = do
     log ""
 
   log $ "Tidy tests: " <> show tidyPassed <> "/" <> show tidyTotal <> " passed"
+
+  when (passed < total || tidyPassed < tidyTotal) (exit (ExitCode 1))
 
 -- | Helper: wrap code in a module with Prelude import
 withPrelude :: String -> String

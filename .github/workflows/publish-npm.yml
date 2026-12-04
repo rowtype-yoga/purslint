@@ -22,26 +22,27 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      - run: npm install -g purescript@0.15.16
-      - run: bun install
-      - run: bun run dist
-      - name: Take the native binaries from the release
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Install googoo
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(node -p '"v" + require("./package.json").version')
-          mkdir native
-          gh release download "$tag" --pattern 'purslint-*' --dir native
-          chmod +x native/*
-          for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64.exe; do
-            test -f "native/purslint-$target"
-          done
-      - name: The native binary lints exactly like the reference JS build (not shipped)
-        run: |
-          native/purslint-linux-x64 lib bin test > native.txt || true
-          node dist/purslint.js lib bin test > js.txt || true
-          cmp native.txt js.txt
-          rm native.txt js.txt
+          gh release download v0.1.19-go.2 --repo i-am-the-slime/iris-go-backend --pattern 'googoo-x86_64-unknown-linux-gnu.tar.gz' --dir "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/googoo"
+          tar xzf "$RUNNER_TEMP/googoo-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/googoo"
+          dirname "$(find "$RUNNER_TEMP/googoo" -name googoo -type f | head -1)" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - run: npm install -g purescript@0.15.16 purs-tidy
+      - run: bun install
+      - run: bun run dist
+      - name: Native binaries for every platform
+        run: scripts/build-native.sh
+      - name: The binaries pass the unit tests on this platform first
+        run: bun run test
       - name: Publish through npm trusted publishing (needs npm 11.5 or later)
         run: |
           npm install -g npm@latest

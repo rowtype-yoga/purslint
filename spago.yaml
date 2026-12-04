@@ -10,6 +10,10 @@ workspace:
       git: https://github.com/i-am-the-slime/purescript-go.git
       ref: 40367f469b0d89b0ba1389581ba96823257469cf
       subdir: packages/go-io
+    go-exec:
+      git: https://github.com/i-am-the-slime/purescript-go.git
+      ref: 40367f469b0d89b0ba1389581ba96823257469cf
+      subdir: packages/go-exec
     go-bytes:
       git: https://github.com/i-am-the-slime/purescript-go.git
       ref: 40367f469b0d89b0ba1389581ba96823257469cf
@@ -75,6 +79,8 @@ package:
     - prelude
     - purslint
     - arrays
+    - go-exec
+    - go-os
   test:
     main: Test.Main
     dependencies: []

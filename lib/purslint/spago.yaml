@@ -6,8 +6,6 @@ package:
     - effect
     - either
     - exceptions
-    - node-buffer
-    - node-execa
     - foreign
     - foldable-traversable
     - language-cst-parser

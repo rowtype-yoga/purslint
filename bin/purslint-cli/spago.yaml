@@ -1,9 +1,0 @@
-package:
-  name: purslint-cli
-  dependencies:
-    - aff
-    - arrays
-    - effect
-    - foldable-traversable
-    - prelude
-    - purslint-app

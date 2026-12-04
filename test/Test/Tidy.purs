@@ -1,4 +1,5 @@
-module Purslint.Tidy where
+-- | Formatting code with purs-tidy, for tests that check a fix comes out tidy.
+module Test.Tidy where
 
 import Prelude
 import Data.Array as Array
@@ -6,10 +7,8 @@ import Data.Either (Either(..))
 import Data.Maybe (Maybe(..))
 import Data.String as String
 import Effect (Effect)
-import Effect.Exception as Exception
-import Node.Buffer as Buffer
-import Node.Encoding (Encoding(..))
-import Node.Library.Execa (ExecaResult, execaSync)
+import Go.OS (Arg(..), ExitCode(..))
+import Go.OS.Exec (Program(..), Stdin(..), command, run)
 
 formatModule :: String -> Effect String
 formatModule str = do
@@ -44,7 +43,11 @@ formatExpr str = do
     Just x -> x
     Nothing -> ""
 
-runTidy :: String -> Effect (Either Exception.Error ExecaResult)
+-- | The code as purs-tidy formats it, or nothing when purs-tidy fails or isn't installed.
+runTidy :: String -> Effect (Either String { stdout :: String })
 runTidy input = do
-  buf <- Buffer.fromString input UTF8
-  Exception.try $ execaSync "purs-tidy" [ "format" ] (_ { input = Just buf })
+  result <- run ((command (Program "purs-tidy") [ Arg "format" ]) { stdin = Text input })
+  pure case result of
+    Right output | output.exitCode == ExitCode 0 -> Right { stdout: output.stdout }
+    Right output -> Left output.stderr
+    Left error -> Left (show error)

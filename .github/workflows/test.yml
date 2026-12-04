@@ -19,6 +19,20 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      - name: Install googoo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.19-go.2 --repo i-am-the-slime/iris-go-backend --pattern 'googoo-x86_64-unknown-linux-gnu.tar.gz' --dir "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/googoo"
+          tar xzf "$RUNNER_TEMP/googoo-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP/googoo"
+          dirname "$(find "$RUNNER_TEMP/googoo" -name googoo -type f | head -1)" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+
       - run: npm install -g purescript@0.15.16 purs-tidy
       - run: bun install
 

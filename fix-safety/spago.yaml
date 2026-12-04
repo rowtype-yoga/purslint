@@ -1,23 +1,20 @@
 package:
   name: purslint-fix-safety
   dependencies:
-    - aff
     - arrays
     - control
     - effect
     - either
     - foldable-traversable
+    - go-io
+    - go-os
+    - exceptions
     - language-cst-parser
     - maybe
     - newtype
-    - node-fs
-    - node-path
-    - node-process
     - prelude
     - purslint
     - purslint-app
-    - spec
-    - spec-node
     - strings
     - tuples
   test:
