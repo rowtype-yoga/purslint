@@ -5,7 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Enum (fromEnum)
-import Data.Foldable (for_, sum, traverse_)
+import Data.Foldable (foldl, for_, sum, traverse_)
 import Data.Traversable (traverse)
 import Data.Maybe (Maybe(..))
 import Data.Newtype (unwrap)
@@ -402,11 +402,17 @@ formatWarning filePath (LintWarning w) =
 
   -- A replacement's later lines are indented for where it goes in the file; here they
   -- line up under its first line instead.
-  aligned text = joinWith ("\n" <> indentation (String.length label)) (Array.mapWithIndex dedent (split (Pattern "\n") text))
+  aligned text = do
+    let lines = split (Pattern "\n") text
+    let later = Array.filter ((_ /= "") <<< String.dropWhile (_ == ' ')) (Array.drop 1 lines)
+    -- Indentation the later lines share up to the replacement's column: removing just that
+    -- keeps their indentation relative to each other.
+    let shared = foldl min w.range.start.column (map leadingSpaces later)
+    joinWith ("\n" <> indentation (String.length label)) (Array.mapWithIndex (dedent shared) lines)
 
-  dedent index line
+  dedent shared index line
     | index == 0 = line
-    | otherwise = String.drop (min w.range.start.column (leadingSpaces line)) line
+    | otherwise = String.drop shared line
 
   leadingSpaces line = String.length (String.takeWhile (_ == ' ') line)
 
