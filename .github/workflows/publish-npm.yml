@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
@@ -24,6 +25,7 @@ jobs:
       - run: npm install -g purescript@0.15.16
       - run: bun install
       - run: bun run dist
-      - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish through npm trusted publishing (needs npm 11.5 or later)
+        run: |
+          npm install -g npm@latest
+          npm publish --access public
