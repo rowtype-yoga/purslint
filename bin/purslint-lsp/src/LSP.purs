@@ -338,7 +338,9 @@ importEdits content required = case importInsertion required content of
 severityToLSP :: Severity -> Int
 severityToLSP Error = 1
 severityToLSP Warning = 2
-severityToLSP Hint = 4
+-- Information, not LSP's Hint: editors draw a hint as a few dots at its start, an
+-- information under the whole code it is about.
+severityToLSP Hint = 3
 severityToLSP Refactor = 4 -- Same as Hint, but filtered out
 
 -- | Lint a document and return diagnostics (excludes Refactor severity)
