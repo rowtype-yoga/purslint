@@ -8,11 +8,13 @@ import Purslint.Imports (ImportInfo)
 import Purslint.Types (LintWarning, RuleId)
 import PureScript.CST.Types (Binder, Declaration, Expr, Module, SourcePos, SourceToken, Type)
 
--- | What a rule may know beyond the node it looks at: the module's imports, and the token
--- | that ends right before a position (with the comments after it as its trailing comments).
+-- | What a rule may know beyond the node it looks at: the module's imports, the token that
+-- | ends right before a position (with the comments after it as its trailing comments), and
+-- | the first token that starts at or after a position.
 type RuleContext =
   { imports :: ImportInfo
   , tokenBefore :: SourcePos -> Maybe SourceToken
+  , tokenAfter :: SourcePos -> Maybe SourceToken
   }
 
 -- | What a rule finds at each binder, declaration, expression and type of a module.

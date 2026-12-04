@@ -3,6 +3,7 @@ module Purslint.Layout
   ( printAt
   , printNodeAt
   , printNodeInPlaceAt
+  , printNodeAsIs
   , isLine
   , isComment
   , commentCount
@@ -35,6 +36,11 @@ printNodeInPlaceAt column node = case Array.uncons tokens of
   where
   tokens = TokenList.toArray (tokensOf node)
   lineStarts = Array.filter (Array.any isLine <<< _.leadingComments)
+
+-- | Prints a node exactly as it stands, every line where it was: for taking away what
+-- | surrounds it without touching its layout.
+printNodeAsIs :: forall node. TokensOf node => node -> String
+printNodeAsIs node = String.trim (foldMap (printShifted 0) (TokenList.toArray (tokensOf node)))
 
 -- | Prints a node with its first token at the given column; see `printAt`.
 printNodeAt :: forall node. TokensOf node => Int -> node -> String

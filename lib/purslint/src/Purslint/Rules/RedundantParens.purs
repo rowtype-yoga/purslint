@@ -5,195 +5,67 @@ import Prim hiding (Type)
 
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.Tuple (snd)
 import Data.Tuple.Nested ((/\))
-import Purslint.Print (printBinder, printExpr, printType)
+import Purslint.Layout (printNodeAsIs)
+import Purslint.Precedence (needsParens, shapeOf)
+import Purslint.Print (printBinder, printType)
 import Purslint.Rule (Rule, RuleContext, RuleVisitor, mkVisitorRule)
 import Purslint.Types (LintWarning(..), RuleId(..), Severity(..), Suggestion(..), SuggestionDescription(..), ReplacementText(..), WarningMessage(..))
 import PureScript.CST.Range (rangeOf)
-import PureScript.CST.Types (AppSpine(..), Binder(..), Declaration(..), DoStatement(..), Expr(..), Guarded(..), GuardedExpr(..), Labeled(..), LetBinding(..), RecordLabeled(..), Row(..), Separated(..), Type(..), ValueBindingFields, Where(..), Wrapped(..))
+import PureScript.CST.Types (AppSpine(..), Binder(..), Expr(..), Labeled(..), RecordLabeled(..), Row(..), Separated(..), Type(..), Wrapped(..))
 
--- | Rule: Detect redundant parentheses
--- |
--- | Detects parens that don't affect parsing/semantics in various contexts:
--- | - Nested parens: ((x))
--- | - Outer parens on RHS: x = (expr)
--- | - Atomic expressions in function arguments
--- | - Atomic expressions in array/record elements
--- | - Atomic expressions in if/case/let branches
--- | - Atomic expressions in do statements
--- |
--- | NOT flagged (parens may be needed):
--- | - Operator precedence: (a + b) * c
--- | - Lambda as argument: map (\x -> x) xs  
--- | - Sections: (_ + 1)
--- | - Negative as argument: f (-1)
--- | - Record updates: (r { a = 1 }).b
+-- | Rule: parentheses that change nothing: around atoms, around applications that aren't
+-- | arguments, around a lambda, case, if, let, do or ado that ends a call (`f 1 (case _ of …)`),
+-- | and around anything between delimiters, like `[ (a + b) ]`. Patterns and types too.
+-- | Kept where they matter: `(a + b) * c`, `f (g x)`, `f (-1)`, `(\x -> x) <> y`, `(_ + 1)`.
 redundantParensRule :: Rule
 redundantParensRule = mkVisitorRule (RuleId "RedundantParens") visitor
   where
   visitor :: RuleContext -> RuleVisitor
-  visitor _ctx =
-    { onExpr: checkExpr
-    , onDecl: checkDecl
+  visitor ctx =
+    { onExpr: checkExpr ctx
+    , onDecl: const []
     , onBinder: checkBinder
     , onType: checkType
     }
 
-  -- Check declarations for outer parens on RHS
-  checkDecl :: Declaration Void -> Array LintWarning
-  checkDecl = case _ of
-    DeclValue vb -> checkValueBinding vb
+  -- Parentheses are redundant where what they hold wouldn't need them; they stay around
+  -- operator and record sections like (_ + 1), which they delimit.
+  checkExpr :: RuleContext -> Expr Void -> Array LintWarning
+  checkExpr ctx expr = case expr of
+    ExprParens (Wrapped { value: inner })
+      | not (isSection inner)
+      , not (needsParens (surroundings ctx (rangeOf expr)) (rangeOf expr) (shapeOf inner)) ->
+          [ mkWarning expr inner "Redundant parentheses" ]
+    ExprCase caseExpr -> NEA.toArray caseExpr.branches # Array.concatMap checkCaseBranch
     _ -> []
 
-  checkValueBinding :: ValueBindingFields Void -> Array LintWarning
-  checkValueBinding vb = case vb.guarded of
-    Unconditional _ (Where { expr, bindings: Nothing }) ->
-      checkOuterParens expr "Redundant parentheses around expression"
-    Unconditional _ (Where { expr, bindings: Just _ }) ->
-      -- Has where bindings, still check the expr
-      checkOuterParens expr "Redundant parentheses around expression"
-    Guarded guardedExprs ->
-      NEA.toArray guardedExprs # Array.concatMap \(GuardedExpr ge) ->
-        case ge.where of
-          Where { expr } -> checkOuterParens expr "Redundant parentheses around guarded expression"
+  surroundings ctx range =
+    { before: ctx.tokenBefore range.start
+    , after: ctx.tokenAfter range.end
+    , lineStart: maybe range.start.column _.range.start.column (ctx.tokenAfter { line: range.start.line, column: 0 })
+    }
 
-  -- Check if outer expression is wrapped in redundant parens
-  -- Only flag when inner is "simple" - atomic or basic application
-  checkOuterParens :: Expr Void -> String -> Array LintWarning
-  checkOuterParens expr msg = case expr of
-    outer@(ExprParens (Wrapped { value: inner })) ->
-      -- Only flag if inner is simple enough that parens are clearly redundant
-      if isSimpleExpr inner then [ mkWarning outer inner msg ]
-      else []
-    _ -> []
-
-  -- An expression is "simple" enough that outer parens are redundant
-  -- This is more conservative than isAtomicExpr
-  isSimpleExpr :: Expr Void -> Boolean
-  isSimpleExpr = case _ of
-    -- Atomic expressions
-    ExprIdent _ -> true
-    ExprConstructor _ -> true
-    ExprInt _ _ -> true
-    ExprNumber _ _ -> true
-    ExprString _ _ -> true
-    ExprChar _ _ -> true
-    ExprBoolean _ _ -> true
-    ExprArray _ -> true
-    ExprRecord _ -> true
-    ExprRecordAccessor _ -> true
-    -- Simple applications (f x y)
-    ExprApp _ _ -> true
-    -- Simple operators (a + b) - but NOT sections
-    ExprOp left _ -> not (isSection left) -- Check if it contains a section
-    -- Negate
-    ExprNegate _ _ -> true
-    -- Already has parens (nested) - will be caught by nested check
-    ExprParens _ -> false
-    -- Everything else might need parens for readability
-    _ -> false
-
-  -- Check if expression or its parts contain a section
-  isSection :: Expr Void -> Boolean
+  -- Operator and record sections, which the parentheses delimit; `case _ of` and
+  -- `if _ then` delimit themselves.
   isSection = case _ of
     ExprSection _ -> true
-    ExprParens (Wrapped { value }) -> isSection value
+    ExprOp left operations -> isSection left || Array.any (isSection <<< snd) (NEA.toArray operations)
+    ExprRecordAccessor { expr } -> isSection expr
+    ExprRecordUpdate record _ -> isSection record
+    ExprApp function args -> isSection function || Array.any argumentIsSection (NEA.toArray args)
     _ -> false
 
-  checkExpr :: Expr Void -> Array LintWarning
-  checkExpr expr = case expr of
-    -- === NESTED PARENS: Always redundant ===
-    ExprParens (Wrapped { value: inner@(ExprParens _) }) ->
-      [ mkWarning expr inner "Redundant nested parentheses" ]
+  argumentIsSection = case _ of
+    AppTerm term -> isSection term
+    _ -> false
 
-    -- === FUNCTION APPLICATION: Check args ===
-    ExprApp _fn args ->
-      NEA.toArray args # Array.mapMaybe checkAppArg
-
-    -- === ARRAY LITERAL: Check elements ===
-    ExprArray (Wrapped { value: Just (Separated { head, tail }) }) ->
-      let
-        allExprs = Array.cons head (map snd tail)
-      in
-        allExprs # Array.mapMaybe (checkAtomicParens "Redundant parentheses in array element")
-
-    -- === RECORD LITERAL: Check field values ===
-    ExprRecord (Wrapped { value: Just (Separated { head, tail }) }) ->
-      let
-        allFields = Array.cons head (map snd tail)
-      in
-        allFields # Array.mapMaybe checkRecordField
-
-    -- === IF EXPRESSION: Check condition and branches ===
-    ExprIf ifExpr ->
-      Array.catMaybes
-        [ checkAtomicParens "Redundant parentheses in if condition" ifExpr.cond
-        , checkAtomicParens "Redundant parentheses in then branch" ifExpr.true
-        , checkAtomicParens "Redundant parentheses in else branch" ifExpr.false
-        ]
-
-    -- === CASE EXPRESSION: Check scrutinee and branches ===
-    ExprCase caseExpr ->
-      let
-        scrutinees = separatedToArray caseExpr.head
-        scrutineeWarnings = scrutinees # Array.mapMaybe (checkAtomicParens "Redundant parentheses in case scrutinee")
-        branchWarnings = NEA.toArray caseExpr.branches # Array.concatMap checkCaseBranch
-      in
-        scrutineeWarnings <> branchWarnings
-
-    -- === LET EXPRESSION: Check bindings and body ===
-    ExprLet letExpr ->
-      let
-        bindingWarnings = NEA.toArray letExpr.bindings # Array.concatMap checkLetBinding
-        bodyWarnings = Array.fromFoldable $ checkAtomicParens "Redundant parentheses in let body" letExpr.body
-      in
-        bindingWarnings <> bodyWarnings
-
-    -- === DO EXPRESSION: Check statements ===
-    ExprDo doExpr ->
-      NEA.toArray doExpr.statements # Array.concatMap checkDoStatement
-
-    _ -> []
-
-  -- Check a function argument
-  checkAppArg :: AppSpine Expr Void -> Maybe LintWarning
-  checkAppArg = case _ of
-    AppTerm outer@(ExprParens (Wrapped { value: inner }))
-      | isAtomicExpr inner -> Just $ mkWarning outer inner "Redundant parentheses in argument"
-    _ -> Nothing
-
-  -- Check atomic parens helper
-  checkAtomicParens :: String -> Expr Void -> Maybe LintWarning
-  checkAtomicParens msg = case _ of
-    outer@(ExprParens (Wrapped { value: inner }))
-      | isAtomicExpr inner -> Just $ mkWarning outer inner msg
-    _ -> Nothing
-
-  -- Check record field value
-  checkRecordField :: RecordLabeled (Expr Void) -> Maybe LintWarning
-  checkRecordField = case _ of
-    RecordField _ _ outer@(ExprParens (Wrapped { value: inner }))
-      | isAtomicExpr inner -> Just $ mkWarning outer inner "Redundant parentheses in record field"
-    RecordPun _ -> Nothing
-    RecordField _ _ _ -> Nothing
-
-  -- Check case branch body and patterns
+  -- Check case branch patterns
   checkCaseBranch :: _ -> Array LintWarning
-  checkCaseBranch (binders /\ guarded) = 
-    let
-      -- Check for redundant parens around top-level case patterns
-      binderWarnings = separatedToArray binders # Array.mapMaybe checkTopLevelBinderParens
-      exprWarnings = case guarded of
-        Unconditional _ (Where { expr }) ->
-          Array.fromFoldable $ checkAtomicParens "Redundant parentheses in case branch" expr
-        Guarded guardedExprs ->
-          NEA.toArray guardedExprs # Array.concatMap \(GuardedExpr ge) ->
-            case ge.where of
-              Where { expr } -> Array.fromFoldable $ checkAtomicParens "Redundant parentheses in guarded case branch" expr
-    in binderWarnings <> exprWarnings
-  
+  checkCaseBranch (binders /\ _) = separatedToArray binders # Array.mapMaybe checkTopLevelBinderParens
+
   -- Check for redundant parens around a top-level case pattern
   -- e.g., case x of (Just y) -> ... should be Just y -> ...
   checkTopLevelBinderParens :: Binder Void -> Maybe LintWarning
@@ -206,42 +78,6 @@ redundantParensRule = mkVisitorRule (RuleId "RedundantParens") visitor
         _ -> Just $ mkBinderWarning outer inner "Redundant parentheses around case pattern"
     _ -> Nothing
 
-  -- Check let binding RHS
-  checkLetBinding :: LetBinding Void -> Array LintWarning
-  checkLetBinding = case _ of
-    LetBindingName vb -> case vb.guarded of
-      Unconditional _ (Where { expr }) ->
-        Array.fromFoldable $ checkAtomicParens "Redundant parentheses in let binding" expr
-      _ -> []
-    _ -> []
-
-  -- Check do statement
-  checkDoStatement :: DoStatement Void -> Array LintWarning
-  checkDoStatement = case _ of
-    DoLet _ bindings ->
-      NEA.toArray bindings # Array.concatMap checkLetBinding
-    DoBind _ _ expr ->
-      Array.fromFoldable $ checkAtomicParens "Redundant parentheses in do bind" expr
-    DoDiscard expr ->
-      Array.fromFoldable $ checkAtomicParens "Redundant parentheses in do statement" expr
-    DoError _ -> []
-
-  -- An expression is "atomic" - never needs parens for grouping
-  isAtomicExpr :: Expr Void -> Boolean
-  isAtomicExpr = case _ of
-    ExprIdent _ -> true
-    ExprConstructor _ -> true
-    ExprInt _ _ -> true
-    ExprNumber _ _ -> true
-    ExprString _ _ -> true
-    ExprChar _ _ -> true
-    ExprBoolean _ _ -> true
-    ExprArray _ -> true
-    ExprRecord _ -> true
-    ExprParens _ -> true
-    ExprRecordAccessor _ -> true
-    _ -> false
-
   separatedToArray :: forall a. Separated a -> Array a
   separatedToArray (Separated { head, tail }) = Array.cons head (map snd tail)
 
@@ -252,7 +88,7 @@ redundantParensRule = mkVisitorRule (RuleId "RedundantParens") visitor
     , range: rangeOf outer
     , severity: Hint
     , suggestion: Just $ Suggestion
-        { replacement: ReplacementText (printExpr inner)
+        { replacement: ReplacementText (printNodeAsIs inner)
         , description: SuggestionDescription "Remove unnecessary parentheses"
           , requiredImports: []
         }

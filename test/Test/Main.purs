@@ -2164,9 +2164,9 @@ usePatternGuardsTests =
 redundantParensTests :: Array TestResult
 redundantParensTests =
   -- Positive cases: should detect redundant parens
-  [ assertWarningCount "RedundantParens: nested parens ((x))" [ redundantParensRule ]
+  [ assertWarningCount "RedundantParens: nested parens ((x)), both pairs" [ redundantParensRule ]
       (withPrelude "x = ((1))")
-      1
+      2
   , assertRuleId "RedundantParens: correct rule id" [ redundantParensRule ]
       (withPrelude "x = ((1))")
       "RedundantParens"
@@ -2206,9 +2206,9 @@ redundantParensTests =
   , assertWarningCount "RedundantParens: array mixed" [ redundantParensRule ]
       (withPrelude "x = [(1), 2, (3)]")
       2
-  , assertWarningCount "RedundantParens: no fire on complex array element" [ redundantParensRule ]
+  , assertWarningCount "RedundantParens: an operation alone in an array element" [ redundantParensRule ]
       (withPrelude "x = [(1 + 2)]")
-      0
+      1
 
   -- Negative cases: should NOT detect
   , assertWarningCount "RedundantParens: no fire on precedence (1+2)*3" [ redundantParensRule ]
@@ -2226,12 +2226,33 @@ redundantParensTests =
   , assertWarningCount "RedundantParens: no fire on section" [ redundantParensRule ]
       (withPrelude "x = (_ + 1)")
       0
-  , assertWarningCount "RedundantParens: no fire on if" [ redundantParensRule ]
+  , assertWarningCount "RedundantParens: an if alone on the right-hand side" [ redundantParensRule ]
       (withPrelude "x = (if true then 1 else 2)")
-      0
-  , assertWarningCount "RedundantParens: no fire on let" [ redundantParensRule ]
+      1
+  , assertWarningCount "RedundantParens: a let alone on the right-hand side" [ redundantParensRule ]
       (withPrelude "x = (let y = 1 in y)")
+      1
+  , assertFix "RedundantParens: a case ending a call needs none" [ redundantParensRule ]
+      (withPrelude "x = something 1 3 4 (case _ of\n  X -> 4\n)")
+      (withPrelude "x = something 1 3 4 case _ of\n  X -> 4")
+  , assertWarningCount "RedundantParens: a lambda followed by an operator keeps them" [ redundantParensRule ]
+      (withPrelude "x = map (\\y -> y) xs <> ys")
       0
+  , assertWarningCount "RedundantParens: a lambda followed by an argument on the next line keeps them" [ redundantParensRule ]
+      (withPrelude "x m = foldMap\n          (\\p -> p)\n          m")
+      0
+  , assertWarningCount "RedundantParens: a lambda followed by an operator on the next line keeps them" [ redundantParensRule ]
+      (withPrelude "x = xs\n  # filter (\\l -> l /= 0)\n  # map show")
+      0
+  , assertWarningCount "RedundantParens: a section keeps them" [ redundantParensRule ]
+      (withPrelude "x = map (_ + 1) xs")
+      0
+  , assertWarningCount "RedundantParens: an application whose field is read keeps them" [ redundantParensRule ]
+      (withPrelude "x = (f y).field")
+      0
+  , assertSuggestion "RedundantParens: an application as an operand" [ redundantParensRule ]
+      (withPrelude "x = (show 1) <> y")
+      "show 1"
 
   -- Outer parens on RHS (simple cases)
   , assertWarningCount "RedundantParens: outer parens on literal RHS" [ redundantParensRule ]
