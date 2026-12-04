@@ -16,7 +16,6 @@ package:
     - now
     - refs
     - numbers
-    - go-exec
     - foldable-traversable
     - newtype
     - prelude

@@ -28,10 +28,10 @@ import Go.IO (IO, forkIO, threadDelay)
 import Go.IO.Internal as IO
 import Go.IO.IORef (IORef, atomicWriteIORef, newIORef, readIORef)
 import Go.IO.MVar (MVar, newEmptyMVar, newMVar, putMVar, takeMVar)
-import Go.OS (Arg(..), EnvName(..))
-import Go.OS.Exec (Program(..), command, run)
+import Go.OS (EnvName(..))
 import Go.OS as OS
 import Go.OS.Stdio (stdoutIsTerminal, writeStderr)
+import Main.Terminal as Terminal
 
 -- | Whether the work is still going, done with the bar still to fill up, or done before
 -- | the bar ever showed.
@@ -251,13 +251,11 @@ frameOf frame = case Array.index frames (frame `mod` Array.length frames) of
 padLeft :: Int -> String -> String
 padLeft n text = joinWith "" (Array.replicate (n - CodeUnits.length text) " ") <> text
 
--- | The terminal's width in columns, from `stty size`; 80 where that can't tell or says 0.
+-- | The terminal's width in columns; 80 where that can't tell or says less than 20.
 terminalColumns :: IO Int
 terminalColumns = do
-  result <- run (command (Program "sh") [ Arg "-c", Arg "stty size < /dev/tty" ]) # liftEffect
-  pure case result of
-    Right output | Just columns <- Array.last (String.split (Pattern " ") (String.trim output.stdout)) >>= Int.fromString, columns >= 20 -> columns
-    _ -> 80
+  width <- Terminal.columns # liftEffect
+  pure (if width >= 20 then width else 80)
 
 -- | Whether a progress line can be shown: output goes to a terminal.
 inTerminal :: IO Boolean
