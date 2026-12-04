@@ -1,7 +1,7 @@
 -- | A progress line for runs long enough to wonder about, from 200 ms on, at 60 frames a
 -- | second, wiped at the end:
 -- |
--- |   ⠹ ████████████░░░░░░░░░░░░░░░░░░  41%  43/105 files
+-- |   ⠹ ████████████░░░░░░░░░░░░░░░░░░  43/105 files
 -- |
 -- | The bar shades from purple to pink like Charm's Bubbles, plain under NO_COLOR. Only in a
 -- | terminal: output going to a file or a pipe stays clean. A quick run never waits for it.
@@ -13,7 +13,6 @@ import Data.Array as Array
 import Data.Int as Int
 import Data.Maybe (Maybe(..), isJust)
 import Data.String (joinWith)
-import Data.String.CodeUnits as CodeUnits
 import Data.DateTime.Instant (unInstant)
 import Data.Newtype (un)
 import Data.Time.Duration (Milliseconds(..))
@@ -97,7 +96,7 @@ spring target at animation = (go (min 0.25 ((at - animation.at) / 1000.0)) anima
 
 line :: Boolean -> Animation -> Int -> Int -> String
 line colour { frame, position } count total =
-  spinner <> " " <> bar <> " " <> percent <> "  " <> show count <> "/" <> show total <> " files"
+  spinner <> " " <> bar <> "  " <> show count <> "/" <> show total <> " files"
   where
   shown = max 0.0 (min 1.0 position)
   eighths = Int.floor (shown * Int.toNumber (width * 8))
@@ -116,7 +115,6 @@ line colour { frame, position } count total =
 
   colourAt index = shade (Int.toNumber index / Int.toNumber (width - 1))
 
-  percent = padLeft 4 (show (Int.round (shown * 100.0)) <> "%")
 
   paint = case _ of
     Just rgb | colour -> \text -> "\x1b[38;2;" <> rgb <> "m" <> text <> "\x1b[0m"
@@ -149,9 +147,6 @@ frameOf frame = case Array.index frames (frame `mod` Array.length frames) of
   Nothing -> " "
   where
   frames = [ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" ]
-
-padLeft :: Int -> String -> String
-padLeft n text = joinWith "" (Array.replicate (n - CodeUnits.length text) " ") <> text
 
 -- | Whether a progress line can be shown: output goes to a terminal.
 inTerminal :: IO Boolean
