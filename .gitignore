@@ -17,3 +17,4 @@ package-lock.json
 zed-extension/target/
 test-lsp/
 .spec-results
+native/

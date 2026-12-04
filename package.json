@@ -1,6 +1,6 @@
 {
   "name": "purslint",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A linter for PureScript",
   "type": "module",
   "bin": {
@@ -20,7 +20,9 @@
     "test:fix-safety": "spago test -p purslint-fix-safety",
     "test:fix-compiles": "scripts/fix-compiles.sh",
     "test:vscode": "cd vscode-extension && npm test",
-    "test:all": "npm test && npm run test:vscode"
+    "test:all": "npm test && npm run test:vscode",
+    "build:native": "scripts/build-native.sh",
+    "postinstall": "node bin/install-native.js"
   },
   "keywords": [
     "purescript",
@@ -37,7 +39,9 @@
   "files": [
     "bin/purslint.js",
     "bin/purslint-lsp.js",
+    "bin/install-native.js",
     "dist",
+    "native",
     "README.md",
     "package.json"
   ],

@@ -393,7 +393,7 @@ mkInitializeResponse reqId =
             }
         , serverInfo:
             { name: "purslint-lsp"
-            , version: "0.2.0"
+            , version: "0.2.1"
             }
         }
     }
