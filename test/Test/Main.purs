@@ -61,6 +61,7 @@ import Purslint.Rules.LetAndWhere (letAndWhereRule)
 import Purslint.Rules.ModuleLength (moduleLengthRule)
 import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
 import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
+import Purslint.Rules.UseIdentity (useIdentityRule)
 import Purslint.Rules.UseLetForPure (useLetForPureRule)
 import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
 import Purslint.Rules.UseSum (useSumRule)
@@ -106,7 +107,7 @@ import Purslint.Rules.UsePatternGuards (usePatternGuardsRule)
 import Purslint.Rules.RedundantParens (redundantParensRule)
 import Purslint.Rules.UseTupleNested (useTupleNestedRule)
 import Purslint.Rule (Rule)
-import Purslint.Runner (runRules)
+import Purslint.Runner (runRules, fixSource)
 import Purslint.Types (LintResult(..), LintWarning(..), RuleId(..), SourceCode(..), Suggestion(..))
 
 -- | Simple test framework
@@ -1062,6 +1063,15 @@ styleRuleTests =
   , assertWarningCount "AbbreviationCasing: IO and HttpServer are fine" [ abbreviationCasingRule ]
       (withPrelude "data HttpServer = HttpServer\nnewtype IO a = IO a")
       0
+  , assertSuggestion "UseIdentity: \\x -> x" [ useIdentityRule ]
+      (withPrelude "y = map (\\x -> x) xs")
+      "identity"
+  , assertWarningCount "UseIdentity: a lambda doing more" [ useIdentityRule ]
+      (withPrelude "y = map (\\x -> x + 1) xs")
+      0
+  , runTest "Steps chain like HLint: foldMap (\\x -> x) xs becomes fold xs"
+      (fixSource [ useIdentityRule, useFoldMapIdRule ] (withPrelude "y = foldMap (\\x -> x) xs") == withPrelude "y = fold xs")
+      "fixSource should take both steps"
   , assertSuggestion "UseFieldAccessor: a lambda reading a field" [ useFieldAccessorRule ]
       (withPrelude "names = map (\\item -> item.name) items")
       "_.name"

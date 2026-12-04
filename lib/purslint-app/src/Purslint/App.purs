@@ -33,6 +33,7 @@ import Purslint.Rules.LetAndWhere (letAndWhereRule)
 import Purslint.Rules.ModuleLength (moduleLengthRule)
 import Purslint.Rules.AbbreviationCasing (abbreviationCasingRule)
 import Purslint.Rules.UseFieldAccessor (useFieldAccessorRule)
+import Purslint.Rules.UseIdentity (useIdentityRule)
 import Purslint.Rules.UseLetForPure (useLetForPureRule)
 import Purslint.Rules.DiscardedTraverse (discardedTraverseRule)
 import Purslint.Rules.UseSum (useSumRule)
@@ -235,6 +236,7 @@ allRules =
   , discardedTraverseRule
   , useSumRule
   , booleanComparisonRule
+  , useIdentityRule
   ]
 
 
