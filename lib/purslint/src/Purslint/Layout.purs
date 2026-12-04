@@ -9,6 +9,7 @@ module Purslint.Layout
   , commentCount
   , printArgument
   , printOperand
+  , printed
   ) where
 
 import Prelude

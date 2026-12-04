@@ -1088,6 +1088,21 @@ styleRuleTests =
   , runTest "Steps chain like HLint: foldMap (\\x -> x) xs becomes fold xs"
       (fixSource [ useIdentityRule, useFoldMapIdRule ] (withPrelude "y = foldMap (\\x -> x) xs") == withPrelude "y = fold xs")
       "fixSource should take both steps"
+  , runTest "--fix drops an import only the replaced code needed"
+      ( fixSource [ useSumRule ] "module Test where\n\nimport Prelude\nimport Data.Foldable (foldl, sum)\n\ny = foldl (+) 0 xs\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Foldable (sum)\n\ny = sum xs\n"
+      )
+      "foldl should leave the import list"
+  , runTest "--fix drops an import line that ends up empty, and keeps imports that were unused before"
+      ( fixSource [ useSumRule ] "module Test where\n\nimport Prelude\nimport Data.Array (foldl)\nimport Data.Foldable (sum, foldr)\n\ny = foldl (+) 0 xs\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Foldable (sum, foldr)\n\ny = sum xs\n"
+      )
+      "the Data.Array line should go, foldr should stay"
+  , runTest "--fix keeps an import the rest of the module still uses"
+      ( fixSource [ useSumRule ] "module Test where\n\nimport Prelude\nimport Data.Foldable (foldl, sum)\n\ny = foldl (+) 0 xs\nz = foldl max 0 xs\n"
+          == "module Test where\n\nimport Prelude\nimport Data.Foldable (foldl, sum)\n\ny = sum xs\nz = foldl max 0 xs\n"
+      )
+      "foldl is still used by z"
   , assertSuggestion "UseFieldAccessor: a lambda reading a field" [ useFieldAccessorRule ]
       (withPrelude "names = map (\\item -> item.name) items")
       "_.name"
@@ -1218,7 +1233,16 @@ hlintRuleTests =
       "filter (\\x -> positive x && even x) xs"
   , assertSuggestion "FilterFusion: picks a name the predicates don't use" [ filterFusionRule ]
       (withPrelude "y = filter (_ > x) (filter positive xs)")
-      "filter (\\y -> positive y && (_ > x) y) xs"
+      "filter (\\y -> positive y && y > x) xs"
+  , assertSuggestion "FilterFusion: sections and lambdas are written out for the element" [ filterFusionRule ]
+      (withPrelude "y = filter (\\y -> y > 2) (filter (_ < 10) xs)")
+      "filter (\\y -> y < 10 && y > 2) xs"
+  , assertSuggestion "FilterFusion: the inner filter's parameter names the element, the outer one is renamed" [ filterFusionRule ]
+      (withPrelude "y = filter (\\a -> a > 2) (filter (\\b -> b < 10) xs)")
+      "filter (\\b -> b < 10 && b > 2) xs"
+  , assertSuggestion "FilterFusion: a looser predicate keeps its parentheses" [ filterFusionRule ]
+      (withPrelude "y = filter (\\a -> a > 2 || a == 0) (filter even xs)")
+      "filter (\\a -> even a && (a > 2 || a == 0)) xs"
   , assertSuggestion "DiscardedTraverse: void (sequence xs)" [ discardedTraverseRule ]
       (withPrelude "y = void (sequence actions)")
       "sequence_ actions"

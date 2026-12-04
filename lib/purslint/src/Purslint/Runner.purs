@@ -1,5 +1,6 @@
 module Purslint.Runner where
 
+import Purslint.OrphanedImports (dropOrphanedImports)
 import Prelude
 
 import Data.Array as Array
@@ -37,7 +38,7 @@ runRules rules (SourceCode source) =
 -- | Applies the rules' fixes, then again to the result, until the code stops changing:
 -- | a fix can uncover or overlap another one. Gives up after ten passes.
 fixSource :: Array Rule -> String -> String
-fixSource rules = go 10
+fixSource rules original = dropOrphanedImports original (go 10 original)
   where
   go passesLeft source = case runRules rules (SourceCode source) of
     Right result | passesLeft > 0, fixed <- applyAllFixes source result, fixed /= source -> go (passesLeft - 1) fixed
